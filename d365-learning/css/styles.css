@@ -167,6 +167,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px; outline: none; }
 .path {
   display: inline-block; font-size: 13px; background: var(--surface-2); padding: 4px 10px; border-radius: 6px; margin-bottom: 10px;
 }
+/* long URLs and paths must wrap instead of widening the page on phones */
+.task li, .path, .tip, .prose p, .example p, .data-table td,
+.concept dt, .concept dd, .gloss-item, .result, .tips-list li, .flow-step p { overflow-wrap: anywhere; }
 .task ol { padding-left: 22px; margin: 8px 0; }
 .task li { margin-bottom: 4px; }
 .tip { border-left: 3px solid var(--accent); background: var(--surface-2); padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 14px; }

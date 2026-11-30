@@ -607,6 +607,7 @@ window.D365_MODULES = [
     name: "E-Invoicing",
     area: "finance",
     summary: "Send invoices to tax authorities and customers in a legally required electronic format, using Electronic reporting and the Electronic invoicing service. Includes worked examples and an AX 2012 guide.",
+    related: ["integrations", "dataexport", "ar"],
     overview: [
       "An electronic invoice (e-invoice) is a structured file, usually XML or JSON, that a computer can read without a person retyping it. A PDF sent by email is not an e-invoice. Many countries now require e-invoicing by law, and the rules differ a lot between countries.",
       "There are two main models. In the clearance model, the invoice must be sent to the tax authority and approved before (or right after) it is issued: for example Saudi Arabia (ZATCA Phase 2 for B2B), Egypt (ETA), India (IRN), Italy (SDI) and Mexico (CFDI). In the post-audit model, invoices go directly between companies, often over the PEPPOL network, and the tax authority checks them later.",

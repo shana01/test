@@ -180,10 +180,14 @@
 
   function renderOverview(m, body) {
     const related = PROCESSES.filter((pr) => pr.steps.some((s) => s.module === m.id));
+    const relatedModules = (m.related || []).map((id) => moduleById[id]).filter(Boolean);
     body.innerHTML = `
       <div class="card prose">
         ${m.overview.map((p) => `<p>${esc(p)}</p>`).join("")}
       </div>
+      ${relatedModules.length ? `
+        <h3 style="margin-top:24px">Related modules</h3>
+        <div class="toolbar">${relatedModules.map((r) => `<a class="btn" href="#/module/${r.id}">${esc(r.name)} →</a>`).join("")}</div>` : ""}
       ${related.length ? `
         <h3 style="margin-top:24px">Business processes that use this module</h3>
         <div class="toolbar">${related.map((pr) => `<a class="btn" href="#/processes#${pr.id}">${esc(pr.name)}</a>`).join("")}</div>` : ""}
