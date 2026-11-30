@@ -4,12 +4,13 @@ A self-paced learning app for **Microsoft Dynamics 365 Finance & Operations** (F
 
 ## Features
 
-- **17 modules** in four areas:
+- **18 modules** in four areas:
   - **Foundations:** Getting started and navigation; Organization and system administration
-  - **Finance:** General ledger, Accounts payable, Accounts receivable, Cash and bank, Fixed assets, Budgeting
+  - **Finance:** General ledger, Accounts payable, Accounts receivable, Cash and bank, Fixed assets, Budgeting, E-invoicing
   - **Supply chain:** Product information, Procurement, Sales, Inventory, Warehouse, Production, Master planning
   - **Projects and people:** Project management and accounting, Human resources
 - Each module has an **overview**, **key concepts**, **step-by-step how-to guides** with menu paths, **tips**, and a **quiz**.
+- **E-invoicing** also has worked **examples** (PEPPOL/UBL XML, the Saudi ZATCA QR code, Egypt ETA JSON, field mapping) and an **In AX 2012** tab covering AIF, the XSLT transform, middleware and an X++ QR helper.
 - **End-to-end processes** (Procure-to-Pay, Order-to-Cash, Record-to-Report, Plan-to-Produce) show how the modules connect.
 - A **glossary** of every term, with filters
 - **Flashcards** for every term (keyboard: Space flips the card, ← → move between cards)
@@ -50,6 +51,11 @@ All learning content is in [`js/data.js`](js/data.js). To add a module, add an o
   tasks: [{ title: "Do something", path: "Module > Menu > Page", steps: ["Step 1", "..."], tip: "Optional" }],
   tips: ["..."],
   quiz: [{ q: "Question?", options: ["A", "B", "C"], answer: 1, explain: "Why B is right" }],
+
+  // optional: adds an "Examples" tab
+  examples: [{ title: "...", desc: "...", table: { head: [], rows: [[]], foot: [] }, lang: "xml", code: "...", note: "..." }],
+  // optional: adds an "In AX 2012" tab
+  ax2012: { intro: ["..."], tasks: [/* same shape as tasks */], examples: [/* same shape as examples */], tips: ["..."] },
 }
 ```
 

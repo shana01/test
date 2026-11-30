@@ -31,12 +31,21 @@
   let progress = loadProgress();
   function saveProgress() { safeSet(STORAGE_KEY, JSON.stringify(progress)); }
 
+  // All practisable guides of a module, with their progress keys: the D365
+  // how-to guides plus, when present, the AX 2012 guides.
+  function moduleTasks(m) {
+    const list = m.tasks.map((t, i) => ({ task: t, key: m.id + ":" + i }));
+    if (m.ax2012) m.ax2012.tasks.forEach((t, i) => list.push({ task: t, key: m.id + ":ax:" + i }));
+    return list;
+  }
+
   function moduleProgress(m) {
-    const tasksDone = m.tasks.filter((_, i) => progress.tasks[m.id + ":" + i]).length;
+    const all = moduleTasks(m);
+    const tasksDone = all.filter((t) => progress.tasks[t.key]).length;
     const quizPassed = (progress.quiz[m.id] || 0) >= PASS_MARK ? 1 : 0;
     const visited = progress.visited[m.id] ? 1 : 0;
-    const total = m.tasks.length + 2;
-    return { tasksDone, quizPassed, visited, pct: Math.round(((tasksDone + quizPassed + visited) / total) * 100) };
+    const total = all.length + 2;
+    return { tasksDone, tasksTotal: all.length, quizPassed, visited, pct: Math.round(((tasksDone + quizPassed + visited) / total) * 100) };
   }
   function overallProgress() {
     const pcts = MODULES.map((m) => moduleProgress(m).pct);
@@ -98,7 +107,7 @@
           <a class="card module-card" href="#/module/${m.id}" style="--area-color:${area.color}">
             <h3>${esc(m.name)}</h3>
             <p>${esc(m.summary)}</p>
-            <div class="module-meta"><span>${m.tasks.length} guides · ${m.quiz.length} questions</span><span>${best !== undefined ? "Quiz " + Math.round(best * 100) + "%" : ""}</span></div>
+            <div class="module-meta"><span>${p.tasksTotal} guides · ${m.quiz.length} questions${m.examples ? " · examples" : ""}${m.ax2012 ? " · AX 2012" : ""}</span><span>${best !== undefined ? "Quiz " + Math.round(best * 100) + "%" : ""}</span></div>
             ${bar(p.pct)}
           </a>`;
       });
@@ -107,18 +116,19 @@
     app.innerHTML = html;
   }
 
-  const TABS = [
-    ["overview", "Overview"],
-    ["concepts", "Key concepts"],
-    ["howto", "How-to guides"],
-    ["tips", "Tips"],
-    ["quiz", "Quiz"],
-  ];
+  function moduleTabs(m) {
+    const tabs = [["overview", "Overview"], ["concepts", "Key concepts"], ["howto", "How-to guides"]];
+    if (m.examples) tabs.push(["examples", "Examples"]);
+    if (m.ax2012) tabs.push(["ax2012", "In AX 2012"]);
+    tabs.push(["tips", "Tips"], ["quiz", "Quiz"]);
+    return tabs;
+  }
 
   function renderModule(id, tab) {
     const m = moduleById[id];
     if (!m) return renderNotFound();
     setActiveNav("home");
+    const TABS = moduleTabs(m);
     tab = TABS.some(([t]) => t === tab) ? tab : "overview";
 
     if (!progress.visited[m.id]) {
@@ -142,7 +152,7 @@
         <div class="card progress-box">
           <div class="muted" style="font-size:13px">Module progress · ${p.pct}%</div>
           ${bar(p.pct)}
-          <div class="muted" style="font-size:13px;margin-top:8px">${p.tasksDone}/${m.tasks.length} guides practised · Quiz ${p.quizPassed ? "passed ✓" : "not passed"}</div>
+          <div class="muted" style="font-size:13px;margin-top:8px">${p.tasksDone}/${p.tasksTotal} guides practised · Quiz ${p.quizPassed ? "passed ✓" : "not passed"}</div>
         </div>
       </div>
       <div class="tabs" role="tablist">
@@ -162,6 +172,8 @@
     if (tab === "overview") renderOverview(m, body);
     else if (tab === "concepts") renderConcepts(m, body);
     else if (tab === "howto") renderHowTo(m, body);
+    else if (tab === "examples") renderExamples(m.examples, body);
+    else if (tab === "ax2012") renderAx2012(m, body);
     else if (tab === "tips") renderTips(m, body);
     else renderQuiz(m, body);
   }
@@ -179,6 +191,8 @@
       <ol>
         <li>Read the <a href="#/module/${m.id}/concepts">key concepts</a> (${m.concepts.length} terms).</li>
         <li>Practise the <a href="#/module/${m.id}/howto">how-to guides</a> in a sandbox or demo environment (e.g. the USMF demo company) and tick them off.</li>
+        ${m.examples ? `<li>Work through the <a href="#/module/${m.id}/examples">examples</a>.</li>` : ""}
+        ${m.ax2012 ? `<li>Still on Dynamics AX 2012? Read <a href="#/module/${m.id}/ax2012">how to do it in AX 2012</a>.</li>` : ""}
         <li>Review the <a href="#/module/${m.id}/tips">tips</a>.</li>
         <li>Take the <a href="#/module/${m.id}/quiz">quiz</a> — ${PASS_MARK * 100}% or more to pass.</li>
       </ol>`;
@@ -192,9 +206,11 @@
       <p style="margin-top:16px"><a class="btn" href="#/flashcards/${m.id}">Practise these as flashcards →</a></p>`;
   }
 
-  function renderHowTo(m, body) {
-    body.innerHTML = m.tasks.map((t, i) => {
-      const key = m.id + ":" + i;
+  // Renders a list of how-to guides. keyPrefix makes progress keys unique,
+  // e.g. "gl:" for D365 guides or "einvoicing:ax:" for AX 2012 guides.
+  function taskListHtml(tasks, keyPrefix) {
+    return tasks.map((t, i) => {
+      const key = keyPrefix + i;
       const done = !!progress.tasks[key];
       return `
         <article class="card task ${done ? "is-done" : ""}">
@@ -209,15 +225,79 @@
           ${t.tip ? `<div class="tip"><strong>Tip:</strong> ${esc(t.tip)}</div>` : ""}
         </article>`;
     }).join("");
+  }
 
+  function bindTaskToggles(body, m, tab) {
     body.querySelectorAll("[data-task]").forEach((cb) =>
       cb.addEventListener("change", () => {
         if (cb.checked) progress.tasks[cb.dataset.task] = true;
         else delete progress.tasks[cb.dataset.task];
         saveProgress();
-        renderModule(m.id, "howto");
+        const y = window.scrollY;
+        renderModule(m.id, tab);
+        window.scrollTo(0, y);
       })
     );
+  }
+
+  function renderHowTo(m, body) {
+    body.innerHTML = taskListHtml(m.tasks, m.id + ":");
+    bindTaskToggles(body, m, "howto");
+  }
+
+  // Examples: each may have a description, a table, a code block and a note.
+  function examplesHtml(examples) {
+    return examples.map((ex) => `
+      <article class="card example">
+        <h3>${esc(ex.title)}</h3>
+        ${ex.desc ? `<p class="muted">${esc(ex.desc)}</p>` : ""}
+        ${ex.table ? `
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr>${ex.table.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+            <tbody>${ex.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody>
+            ${ex.table.foot ? `<tfoot><tr>${ex.table.foot.map((c) => `<td>${esc(c)}</td>`).join("")}</tr></tfoot>` : ""}
+          </table></div>` : ""}
+        ${ex.code ? `
+          <div class="code-block">
+            <div class="code-head"><span>${esc(ex.lang || "code")}</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre><code>${esc(ex.code)}</code></pre>
+          </div>` : ""}
+        ${ex.note ? `<div class="tip"><strong>Note:</strong> ${esc(ex.note)}</div>` : ""}
+      </article>`).join("");
+  }
+
+  function bindCopyButtons(body) {
+    body.querySelectorAll(".copy-btn").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const text = btn.closest(".code-block").querySelector("code").textContent;
+        const done = (label) => { btn.textContent = label; setTimeout(() => { btn.textContent = "Copy"; }, 1500); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => done("Copied ✓"), () => done("Copy failed"));
+        } else {
+          done("Copy not supported");
+        }
+      })
+    );
+  }
+
+  function renderExamples(examples, body) {
+    body.innerHTML = examplesHtml(examples);
+    bindCopyButtons(body);
+  }
+
+  function renderAx2012(m, body) {
+    const ax = m.ax2012;
+    body.innerHTML = `
+      <div class="card prose ax-intro">
+        <span class="pill">Dynamics AX 2012 R3</span>
+        ${ax.intro.map((p) => `<p>${esc(p)}</p>`).join("")}
+      </div>
+      <h2 class="section-title">Step by step in AX 2012</h2>
+      ${taskListHtml(ax.tasks, m.id + ":ax:")}
+      ${ax.examples ? `<h2 class="section-title">AX 2012 examples</h2>${examplesHtml(ax.examples)}` : ""}
+      ${ax.tips ? `<h2 class="section-title">AX 2012 tips</h2><div class="card"><ul class="tips-list">${ax.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}`;
+    bindTaskToggles(body, m, "ax2012");
+    bindCopyButtons(body);
   }
 
   function renderTips(m, body) {
@@ -433,6 +513,23 @@
           const hay = [t.title, t.path, ...t.steps, t.tip || ""].join(" ").toLowerCase();
           if (hay.includes(query)) results.push({ href: `#/module/${m.id}/howto`, title: t.title, sub: `How-to · ${m.name} · ${t.path}` });
         });
+        const exampleHay = (ex) => [ex.title, ex.desc || "", ex.note || "", ex.code || "",
+          ...(ex.table ? ex.table.rows.flat() : [])].join(" ").toLowerCase();
+        (m.examples || []).forEach((ex) => {
+          if (exampleHay(ex).includes(query)) results.push({ href: `#/module/${m.id}/examples`, title: ex.title, sub: `Example · ${m.name}` });
+        });
+        if (m.ax2012) {
+          const ax = m.ax2012;
+          if (ax.intro.join(" ").toLowerCase().includes(query) || "ax 2012".includes(query))
+            results.push({ href: `#/module/${m.id}/ax2012`, title: `${m.name} in AX 2012`, sub: `AX 2012 · ${m.name}` });
+          ax.tasks.forEach((t) => {
+            const hay = [t.title, t.path, ...t.steps, t.tip || ""].join(" ").toLowerCase();
+            if (hay.includes(query)) results.push({ href: `#/module/${m.id}/ax2012`, title: t.title, sub: `AX 2012 how-to · ${m.name} · ${t.path}` });
+          });
+          (ax.examples || []).forEach((ex) => {
+            if (exampleHay(ex).includes(query)) results.push({ href: `#/module/${m.id}/ax2012`, title: ex.title, sub: `AX 2012 example · ${m.name}` });
+          });
+        }
         m.concepts.forEach((c) => {
           if ((c.term + " " + c.def).toLowerCase().includes(query))
             results.push({ href: `#/module/${m.id}/concepts`, title: c.term, sub: `Concept · ${m.name} · ${c.def}` });
