@@ -167,6 +167,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px; outline: none; }
 .path {
   display: inline-block; font-size: 13px; background: var(--surface-2); padding: 4px 10px; border-radius: 6px; margin-bottom: 10px;
 }
+/* long URLs and paths must wrap instead of widening the page on phones */
+.task li, .path, .tip, .prose p, .example p, .data-table td,
+.concept dt, .concept dd, .gloss-item, .result, .tips-list li, .flow-step p { overflow-wrap: anywhere; }
 .task ol { padding-left: 22px; margin: 8px 0; }
 .task li { margin-bottom: 4px; }
 .tip { border-left: 3px solid var(--accent); background: var(--surface-2); padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 14px; }
@@ -176,6 +179,30 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px; outline: none; }
 
 .tips-list { padding-left: 20px; }
 .tips-list li { margin-bottom: 8px; }
+
+/* ---------- Examples & AX 2012 ---------- */
+.example { margin-bottom: 16px; }
+.example h3 { margin: 0 0 6px; font-size: 18px; }
+.example .tip { margin-top: 12px; }
+.section-title { font-size: 20px; margin: 28px 0 12px; }
+.ax-intro { border-left: 4px solid var(--muted); margin-bottom: 8px; }
+.table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--border); border-radius: 8px; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.data-table th, .data-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+.data-table th { background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tfoot td { font-weight: 700; border-top: 2px solid var(--border); border-bottom: none; }
+.code-block { margin: 10px 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.code-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 10px; background: var(--surface-2); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px;
+}
+.copy-btn {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 6px; padding: 3px 10px; font: inherit; font-size: 12px; text-transform: none; letter-spacing: 0; cursor: pointer;
+}
+.code-block pre { margin: 0; padding: 12px; overflow-x: auto; background: var(--bg); font-size: 13px; line-height: 1.5; }
+.code-block code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; white-space: pre; }
 
 /* ---------- Quiz ---------- */
 .quiz-q { font-size: 18px; font-weight: 600; margin: 4px 0 16px; }
