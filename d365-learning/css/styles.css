@@ -204,6 +204,52 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px; outline: none; }
 .code-block pre { margin: 0; padding: 12px; overflow-x: auto; background: var(--bg); font-size: 13px; line-height: 1.5; }
 .code-block code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; white-space: pre; }
 
+/* ---------- On this page menu, numbered examples, explanations ---------- */
+.toc { margin-bottom: 20px; padding: 16px 20px; border-left: 4px solid var(--accent); }
+.toc-title { font-weight: 700; font-size: 16px; margin-bottom: 8px; }
+.toc-group + .toc-group { margin-top: 10px; }
+.toc-group-name { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin: 4px 0 2px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 16px; }
+.toc-link {
+  display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left;
+  background: none; border: none; padding: 6px 6px; border-radius: 6px; cursor: pointer;
+  font: inherit; font-size: 14px; color: var(--accent);
+}
+.toc-link:hover { background: var(--surface-2); }
+.toc-num {
+  flex: none; min-width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;
+  background: var(--surface-2); color: var(--text); font-size: 12px; font-weight: 700;
+}
+.toc-done { color: var(--ok); font-weight: 700; }
+.example, .task { scroll-margin-top: 90px; }
+.part-title { padding-bottom: 6px; border-bottom: 2px solid var(--border); }
+.ex-head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.ex-head h3 { margin: 0; }
+.ex-num {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-contrast); font-weight: 700; font-size: 14px;
+}
+.explain-box { background: var(--surface-2); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+.explain-title { font-weight: 700; margin-bottom: 6px; }
+.explain-box ol { margin: 0; padding-left: 22px; }
+.explain-box li { margin-bottom: 6px; overflow-wrap: anywhere; }
+details.code-block > summary { list-style: none; cursor: pointer; }
+details.code-block > summary::-webkit-details-marker { display: none; }
+.code-actions { display: flex; gap: 8px; align-items: center; }
+.code-toggle { color: var(--accent); font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 13px; }
+details.code-block .when-open { display: none; }
+details.code-block[open] .when-open { display: inline; }
+details.code-block[open] .when-closed { display: none; }
+details.code-block:not([open]) > summary { border-radius: 8px; }
+
+.to-top {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 20;
+  padding: 10px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font: inherit; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.to-top.show { opacity: 1; pointer-events: auto; }
+
 /* ---------- Quiz ---------- */
 .quiz-q { font-size: 18px; font-weight: 600; margin: 4px 0 16px; }
 .options { display: grid; gap: 8px; }
@@ -265,6 +311,11 @@ mark { background: #fde68a; color: #1b2330; border-radius: 3px; padding: 0 2px; 
   .hero { grid-template-columns: 1fr; }
   .hero h1 { font-size: 26px; }
   .module-head .progress-box { width: 100%; }
+  .tabs { flex-wrap: wrap; overflow-x: visible; gap: 6px; border-bottom: none; padding-bottom: 4px; }
+  .tabs button { border: 1px solid var(--border); border-radius: 999px; padding: 7px 12px; font-size: 14px; background: var(--surface); }
+  .tabs button.active { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+  .toc { padding: 14px; }
+  .toc ol { grid-template-columns: 1fr; }
   .concepts { grid-template-columns: 1fr; }
   .task-head { flex-direction: column; }
 }
