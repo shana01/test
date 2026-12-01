@@ -315,7 +315,7 @@
         ${ex.desc ? `<p class="muted">${esc(ex.desc)}</p>` : ""}
         ${ex.explain ? `
           <div class="explain-box">
-            <div class="explain-title">${ex.code ? "What this code does, step by step" : "Step by step"}</div>
+            <div class="explain-title">${ex.code && ex.lang !== "text" ? "What this code does, step by step" : "Step by step"}</div>
             <ol>${ex.explain.map((e) => `<li>${esc(e)}</li>`).join("")}</ol>
           </div>` : ""}
         ${ex.table ? `
