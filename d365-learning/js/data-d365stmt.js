@@ -142,7 +142,27 @@ window.D365_MODULES.push({
   ],
   examples: [
     {
+      title: "What are we building? (in plain words)",
+      group: "Understand it",
+      desc: "Before any code, here is what the integration does from the point of view of the people using it.",
+      explain: [
+        "A system outside D365 (for example a customer portal, a CRM or a Logic App) needs a customer's account statement.",
+        "It first signs in to Microsoft Entra ID with its app ID and secret, and gets a token that proves who it is.",
+        "It sends D365 one HTTPS request with a small JSON body containing the customer account, for example US-001, and optionally dates.",
+        "D365 checks the token, runs as the integration user, and produces the standard Customer account statement for that customer only.",
+        "D365 creates the PDF in memory and puts it in the JSON reply as Base64 text. The caller turns the text back into a PDF file.",
+        "If something is wrong (an unknown customer, a missing permission, bad dates), the reply is an HTTP error with a clear message.",
+      ],
+    },
+    {
       title: "How the D365 version works",
+      group: "Understand it",
+      explain: [
+        "Step 1 happens outside D365: the caller signs in to Microsoft Entra ID and gets an access token, like a temporary pass.",
+        "Step 2 is one HTTPS POST to the service URL, with the token in the header and the request as JSON.",
+        "Inside D365: validate, prepare the report, render it to PDF bytes in memory, and convert them to Base64.",
+        "The reply is JSON. The caller reads PdfBase64 and decodes it into the PDF file.",
+      ],
       desc: "The same request and response as the AX 2012 example, but over HTTPS/JSON with an Entra ID token and no temporary file.",
       lang: "text",
       code: `Caller (portal / Logic App / Postman / any app)
@@ -166,6 +186,7 @@ Caller decodes PdfBase64 → saves / shows / emails the PDF`,
     },
     {
       title: "AX 2012 vs D365 F&O: the same integration side by side",
+      group: "Understand it",
       desc: "What stays the same and what changes when you move the example from AX 2012 to D365.",
       table: {
         head: ["Part", "AX 2012", "D365 F&O"],
@@ -184,7 +205,50 @@ Caller decodes PdfBase64 → saves / shows / emails the PDF`,
       },
     },
     {
+      title: "Before you start: checklist",
+      group: "Understand it",
+      desc: "Check these first. Each one is a common reason the integration fails later.",
+      table: {
+        head: ["Check", "Why it matters", "Where to check"],
+        rows: [
+          ["The report prints for a customer", "The service runs the same report. If it fails manually, it fails in the service.", "Accounts receivable > Inquiries and reports > Customers > Customer account statement"],
+          ["A development environment with Visual Studio", "You will create classes, a service and a privilege.", "Cloud-hosted / developer environment (never develop in production)"],
+          ["An app registration in Entra ID", "Callers need a client ID and secret to get a token.", "Azure portal > Microsoft Entra ID > App registrations (see Integrations & Connectors)"],
+          ["The app is allowed in D365", "D365 must know the client ID and which user it runs as.", "System administration > Setup > Microsoft Entra applications"],
+          ["An integration user", "The user's roles decide what the caller may do.", "System administration > Users > Users"],
+          ["A sandbox for testing the deployment", "Code reaches production only through a tested package.", "LCS or Power Platform admin center"],
+          ["You know the company code", "Customers exist per company. The call names it with ?cmp=.", "Company picker, or Organization administration > Organizations > Legal entities"],
+        ],
+      },
+    },
+    {
+      title: "Names used in this example",
+      group: "Understand it",
+      desc: "Every name you'll meet in the code and the URL, and what it is.",
+      table: {
+        head: ["Name", "What it is", "Yours or standard?"],
+        rows: [
+          ["CustStatementRequest / CustStatementResponse", "The JSON request and response objects", "Yours (new classes)"],
+          ["CustStatementService (class)", "The X++ code that does the work", "Yours (new class)"],
+          ["getStatementPdf", "The operation, which is the last part of the URL", "Yours (method on the class)"],
+          ["CustStatementService (AxService)", "Publishes the class method. It's the middle part of the URL.", "Yours (Visual Studio > Service)"],
+          ["CustStatementServices (AxServiceGroup)", "Groups and deploys the service. It's the first part of the URL.", "Yours (Visual Studio > Service Group)"],
+          ["CustStatementServiceInvoke", "Security privilege that allows calling the operation", "Yours (Visual Studio > Security Privilege)"],
+          ["_request", "The JSON wrapper property, the same as the X++ parameter name", "Yours (parameter name)"],
+          ["CustAccountStatementExt + …Controller / …Contract", "The standard statement report and its classes", "Standard: don't change them"],
+          ["?cmp=usmf", "Chooses the company for the call", "Standard URL parameter"],
+        ],
+      },
+    },
+    {
       title: "Request and response data contracts (X++)",
+      group: "Build it (X++)",
+      explain: [
+        "The code is identical to AX 2012, so you can copy the classes over.",
+        "[DataContractAttribute] marks each class as a message; [DataMemberAttribute('Name')] publishes a field.",
+        "In D365 the member names become JSON property names: {\"CustAccount\": \"US-001\"} in the request, and \"PdfBase64\": \"…\" in the response.",
+        "Each parm method is both a setter and a getter.",
+      ],
       desc: "Same as AX 2012. The member names become the JSON property names. Both classes go in your model.",
       lang: "x++",
       code: `[DataContractAttribute]
@@ -263,6 +327,18 @@ public class CustStatementResponse
     },
     {
       title: "Service class: render the statement to PDF bytes (X++)",
+      group: "Build it (X++)",
+      explain: [
+        "getStatementPdf is the operation. In D365 any public method on the class can be published. Security comes from the privilege, not an attribute.",
+        "Dates default to today and to 1 January of that year, using the user's time zone (DateTimeUtil::getToday).",
+        "Validation throws error(...) for an unknown customer or for wrong dates. The caller receives HTTP 500 with that message.",
+        "renderStatementPdf sets up the standard controller and contract the way the report dialog would: no dialog, the dates, and a CustTable range for this customer.",
+        "The print settings say File + PDF. Here they tell the renderer which format to produce; no file is written.",
+        "SrsReportRunService.preRunReport runs the report's data provider, which collects the statement lines into temporary tables.",
+        "createParamMapFromContract and getParameterValueArray turn the contract into the parameter list SSRS expects.",
+        "SRSProxy.renderReportToByteArray asks the report server for the PDF and returns it as bytes in memory.",
+        "System.Convert::ToBase64String turns the bytes into text for the JSON response.",
+      ],
       desc: "The D365 version of the service. Unlike AX 2012, it renders the report straight into memory with SRSProxy, so there are no temp files and no file permissions to worry about. Check the contract's parm method names against CustAccountStatementExtContract in your version.",
       lang: "x++",
       code: `using Microsoft.Dynamics.AX.Framework.Reporting.Shared.ReportingService;
@@ -346,6 +422,13 @@ public class CustStatementService
     },
     {
       title: "Runnable class to test it (X++)",
+      group: "Build it (X++)",
+      explain: [
+        "Run it from the browser URL shown above. No web service or token is needed.",
+        "It calls the service class directly and shows the status, file name and size in the message bar.",
+        "File::SendFileToUser downloads the decoded PDF in your browser so you can open it.",
+        "Change US-001 to a customer that doesn't exist to see the error.",
+      ],
       desc: "Runs the service logic and downloads the PDF in your browser. Start it with https://<environment>/?cmp=usmf&mi=SysClassRunner&cls=TestCustStatementPdf",
       lang: "x++",
       code: `internal final class TestCustStatementPdf
@@ -369,6 +452,7 @@ public class CustStatementService
     },
     {
       title: "Visual Studio objects at a glance",
+      group: "Build it (X++)",
       desc: "Everything you add to the project for this integration.",
       table: {
         head: ["Object type", "Name", "Key properties"],
@@ -386,6 +470,15 @@ public class CustStatementService
     },
     {
       title: "HTTP request and response",
+      group: "Call it from another system",
+      explain: [
+        "The first line POSTs to /api/services/<service group>/<service>/<operation>. ?cmp=usmf picks the company.",
+        "Authorization: Bearer <token> proves who is calling. The token comes from Entra ID.",
+        "The body wraps the fields in _request, the same name as the X++ parameter.",
+        "Dates are sent as 2026-01-01T00:00:00.",
+        "200 OK returns the response contract as JSON. D365 adds $id, which you can ignore.",
+        "Errors return 500 with a Message that contains the X++ error text.",
+      ],
       desc: "What the caller sends and receives. Get the token first, as shown in the Integrations & Connectors module.",
       lang: "http",
       code: `POST https://<environment>.operations.dynamics.com/api/services/CustStatementServices/CustStatementService/getStatementPdf?cmp=usmf
@@ -419,6 +512,14 @@ Content-Type: application/json
     },
     {
       title: "C# client: token + call + save PDF",
+      group: "Call it from another system",
+      explain: [
+        "MSAL (ConfidentialClientApplication) gets the token with the app ID and secret. The scope is your environment URL + /.default.",
+        "HttpClient sends the POST with the token in the Authorization header.",
+        "The body is built with JsonSerializer as { _request: { CustAccount = \"US-001\" } }.",
+        "If D365 returns an error status, the program prints the message and stops.",
+        "Otherwise it reads FileName and PdfBase64 from the JSON, decodes the PDF and saves it.",
+      ],
       desc: "A .NET console app using MSAL (NuGet: Microsoft.Identity.Client) for the token and HttpClient for the call. Keep the secret out of code, for example in Key Vault or user secrets.",
       lang: "csharp",
       code: `using System;
@@ -474,6 +575,13 @@ class Program
     },
     {
       title: "Logic App: turn it into \"GET a PDF\" (no code)",
+      group: "Call it from another system",
+      explain: [
+        "Step 1 gives the Logic App its own URL. Callers add ?customerId=US-001 (and optionally &company=usmf).",
+        "Step 2 calls D365 with Active Directory OAuth. The Logic App gets the token for you, using the app ID and secret.",
+        "Step 3 converts PdfBase64 back into a file with base64ToBinary() and returns it with Content-Type application/pdf, so a browser shows the PDF directly.",
+        "Step 4 handles errors. Set its \"Configure run after\" to \"has failed\" on the HTTP step.",
+      ],
       desc: "Replaces the ASP.NET wrapper from the AX 2012 example. Callers open a URL with ?customerId=US-001 and get the PDF back directly. Each line is one Logic App step.",
       lang: "text",
       code: `1. Trigger   Request › When a HTTP request is received        Method: GET
@@ -502,7 +610,22 @@ class Program
       note: "Protect the trigger URL (it contains a signature), or put the Logic App behind Azure API Management with proper authentication. Statements are financial data.",
     },
     {
+      title: "How to check it worked",
+      group: "Test it and fix problems",
+      desc: "Go through these checks in order. Each one proves one more link in the chain.",
+      explain: [
+        "Report: print the statement manually for the customer. It shows the expected transactions.",
+        "Logic: run TestCustStatementPdf from the browser. The PDF downloads and is the right statement.",
+        "Publishing: while signed in, open https://<environment>/api/services/CustStatementServices. It lists CustStatementService.",
+        "Token and security: in Postman, get a token, then call the operation. You get 200 OK with PdfBase64.",
+        "Result: decode PdfBase64. The PDF matches the manual print, for the right customer and dates.",
+        "Errors: try an unknown customer (500 with a message), a wrong ?cmp, and a user without the role. Each gives a clear error.",
+        "Deployment: repeat these checks in the sandbox after deploying the package, before production.",
+      ],
+    },
+    {
       title: "Troubleshooting",
+      group: "Test it and fix problems",
       desc: "The errors you're most likely to meet in D365.",
       table: {
         head: ["Symptom", "Likely cause", "Fix"],

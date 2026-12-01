@@ -151,7 +151,27 @@ window.D365_MODULES.push({
   ],
   examples: [
     {
+      title: "What are we building? (in plain words)",
+      group: "Understand it",
+      desc: "Before any code, here is what the integration does from the point of view of the people using it.",
+      explain: [
+        "A system outside AX (for example a customer portal, a CRM or a collections tool) needs a customer's account statement.",
+        "It sends AX a small request containing only the customer account, for example US-001, and optionally a date range.",
+        "AX produces exactly the same Customer account statement a user would print from Accounts receivable, but only for that customer.",
+        "Instead of printing it, AX saves it as a PDF and puts the PDF into the reply as text (Base64), because a web-service reply can only carry text.",
+        "The caller turns the text back into a PDF file and shows, saves or emails it.",
+        "If something is wrong (an unknown customer or invalid dates), AX replies with a clear error message instead of a PDF.",
+      ],
+    },
+    {
       title: "How the integration works",
+      group: "Understand it",
+      explain: [
+        "Read it from top to bottom. Each arrow is one hop of the request or the response.",
+        "The caller only knows the port address and the request fields. Everything inside AX is hidden from it.",
+        "Inside AX, three things happen in order: validate, run the report to a PDF file, and turn the file into Base64 text.",
+        "The response goes back on the same connection. The caller doesn't need to poll or download anything separately.",
+      ],
       desc: "The full round trip for one request. The caller only sends a customer account (dates are optional) and gets the statement PDF back.",
       lang: "text",
       code: `Caller (web portal / CRM / middleware)
@@ -172,7 +192,51 @@ Caller decodes Base64 → saves / displays / emails the PDF`,
       note: "A Base64 PDF always starts with JVBERi0 (that's \"%PDF-\" encoded). It's a quick way to check a response contains a PDF.",
     },
     {
+      title: "Before you start: checklist",
+      group: "Understand it",
+      desc: "Check these first. Each one is a common reason the integration fails later.",
+      table: {
+        head: ["Check", "Why it matters", "Where to check"],
+        rows: [
+          ["The report prints for a customer", "The service runs the same report. If it fails manually, it fails in the service.", "Accounts receivable > Reports > External > Customer account statement"],
+          ["Reporting Services (SSRS) is set up", "SSRS produces the PDF.", "System administration > Setup > Business intelligence > Reporting Services > Report servers"],
+          ["You have developer access in a TEST environment", "You will create classes, a service and a privilege.", "AX client > Ctrl+D opens the AOT (never develop in production)"],
+          ["An AX user for the caller", "The caller's Windows account must be an AX user with the right role.", "System administration > Common > Users"],
+          ["AIF is running", "The service is published through AIF on the AOS.", "System administration > Setup > Services and Application Integration Framework > Inbound ports"],
+          ["You know the company code", "Customers exist per company, and the request must name the company.", "Company picker, or Organization administration > Organizations > Legal entities"],
+        ],
+      },
+    },
+    {
+      title: "Names used in this example",
+      group: "Understand it",
+      desc: "Every name you'll meet in the code, and what it is. Your own names can be different, but use them the same way everywhere.",
+      table: {
+        head: ["Name", "What it is", "Yours or standard?"],
+        rows: [
+          ["CustStatementRequest", "The message the caller sends: customer and dates", "Yours (new class)"],
+          ["CustStatementResponse", "The message AX sends back: the PDF and status", "Yours (new class)"],
+          ["CustStatementService (class)", "The X++ code that does the work", "Yours (new class)"],
+          ["getStatementPdf", "The operation callers run", "Yours (method on the class)"],
+          ["CustStatementService (AOT service)", "Publishes the class method as a web-service operation", "Yours (AOT > Services)"],
+          ["CustStatementServiceGroup", "Deploys the service to a port. Its name is in the URL.", "Yours (AOT > Service groups)"],
+          ["CustStatementServiceInvoke", "Security privilege that allows calling the operation", "Yours (AOT > Security > Privileges)"],
+          ["CustAccountStatementExt", "The Customer account statement SSRS report", "Standard: don't change it"],
+          ["CustAccountStatementExtController / …Contract", "Standard classes that run the report and hold its parameters", "Standard: your code uses them"],
+          ["PdfBase64", "The response field that contains the PDF as text", "Yours (data member name)"],
+        ],
+      },
+    },
+    {
       title: "Request data contract (X++)",
+      group: "Build it (X++)",
+      explain: [
+        "[DataContractAttribute] on the class tells AX that this class is a message that can travel over a web service.",
+        "The three variables (custAccount, fromDate, toDate) each hold one value of the request.",
+        "Each parm method is both a setter and a getter: call it with a value to set it, or without a value to read it.",
+        "[DataMemberAttribute('CustAccount')] publishes the method as a field called CustAccount in the SOAP message. That is the name callers see.",
+        "Only CustAccount is required. If the caller leaves the dates empty, the service fills in defaults.",
+      ],
       desc: "What the caller sends. Only CustAccount is required. The service fills in default dates.",
       lang: "x++",
       code: `[DataContractAttribute]
@@ -206,6 +270,13 @@ class CustStatementRequest
     },
     {
       title: "Response data contract (X++)",
+      group: "Build it (X++)",
+      explain: [
+        "Same pattern as the request, with five fields going back to the caller.",
+        "PdfBase64 is a str with no length limit, so it can hold a whole PDF as text.",
+        "Status is \"OK\" on success. Message gives a readable summary, such as the date range used.",
+        "FileName gives the caller a sensible name to save the PDF under, like Statement_US-001_20261130.pdf.",
+      ],
       desc: "What the caller receives. PdfBase64 holds the whole PDF as text.",
       lang: "x++",
       code: `[DataContractAttribute]
@@ -255,6 +326,19 @@ class CustStatementResponse
     },
     {
       title: "Service class: run the statement as PDF and return it (X++)",
+      group: "Build it (X++)",
+      explain: [
+        "getStatementPdf is the operation callers run. [SysEntryPointAttribute(true)] marks it as a service entry point and makes AX check the caller's security.",
+        "Default dates: if ToDate is empty it uses today; if FromDate is empty it uses 1 January of that year (dateStartYr).",
+        "Validation: CustTable::exist checks the customer exists in the company the call runs in (curext()). If not, throw error(...) sends a clear error back to the caller.",
+        "runStatementToFile creates the standard report controller, turns off the dialog and the \"last used values\", and runs it synchronously, so the code waits for the PDF.",
+        "It sets the From and To dates on the report contract. These are the same fields you see on the report dialog.",
+        "It adds a range on CustTable.AccountNum so the report only includes this customer. Without it you'd get every customer's statement.",
+        "The print settings send the output to a file, in PDF format, at a unique temp path, instead of to the screen.",
+        "startOperation() runs the report. When it returns, the PDF exists in the AOS server's temp folder.",
+        "fileToBase64AndDelete reads the file as bytes, converts the bytes to Base64 text, and deletes the file so the server doesn't fill up.",
+        "Finally the response is filled in (customer, file name, PDF text, status, message) and returned to the caller.",
+      ],
       desc: "The core of the integration. Each method has one job: validate, render the report to a temp PDF, and convert it to Base64. Check the contract's parm method names against CustAccountStatementExtContract in your AOT. They can differ between versions and customizations.",
       lang: "x++",
       code: `class CustStatementService
@@ -363,6 +447,14 @@ class CustStatementResponse
     },
     {
       title: "Test job (X++)",
+      group: "Build it (X++)",
+      explain: [
+        "Builds a request the same way a caller would: customer US-001, from 1 January 2026 to today.",
+        "Calls the service class directly, with no web service yet, so you can debug the logic first.",
+        "Shows the result in the Infolog: status, file name and the length of the PDF text. Tens or hundreds of thousands of characters is normal.",
+        "Decodes the Base64 back to bytes and saves the PDF to C:\\Temp, so you can open it and check it's the right statement.",
+        "Run it again with a customer that doesn't exist. You should see the \"does not exist\" error.",
+      ],
       desc: "Run it from the AOT before publishing the service. It also writes the decoded PDF to C:\\Temp so you can open it.",
       lang: "x++",
       code: `static void TestCustStatementPdf(Args _args)
@@ -389,6 +481,7 @@ class CustStatementResponse
     },
     {
       title: "AOT setup at a glance",
+      group: "Build it (X++)",
       desc: "Everything you create in the AOT for this integration.",
       table: {
         head: ["AOT node", "Name", "Key properties"],
@@ -405,6 +498,14 @@ class CustStatementResponse
     },
     {
       title: "SOAP request and response",
+      group: "Call it from another system",
+      explain: [
+        "The Header carries CallContext. Company decides which legal entity the call runs in.",
+        "The Body carries the request: CustAccount and the dates, named exactly as in the data contract.",
+        "The response Body has the five response fields. PdfBase64 is very long, so here it is shortened with \"…\".",
+        "Element names like CustStatementServiceGetStatementPdfRequest come from the service and operation names. Copy the real ones from your WSDL; SoapUI does this for you.",
+        "If AX throws an error, you get a SOAP Fault instead of this response, with the error text inside.",
+      ],
       desc: "What travels over the wire. Generate the exact shape from your WSDL with SoapUI. Namespaces depend on the service's Namespace property (http://tempuri.org when it is empty).",
       lang: "xml",
       code: `<!-- REQUEST -->
@@ -445,6 +546,14 @@ class CustStatementResponse
     },
     {
       title: "C# client: call the service and save the PDF",
+      group: "Call it from another system",
+      explain: [
+        "CustStatementServiceClient, CallContext and CustStatementRequest are generated by Visual Studio from the WSDL (Add Service Reference).",
+        "CallContext.Company = \"usmf\" chooses the company.",
+        "client.getStatementPdf(...) sends the request and waits for the reply.",
+        "Convert.FromBase64String turns the text back into PDF bytes, and File.WriteAllBytes saves them.",
+        "The FaultException catch handles errors thrown in AX, such as an unknown customer, so the program can report them clearly.",
+      ],
       desc: "A console app with a Service Reference named CustStatementRef added from the WSDL. The Windows account running it must be an AX user with the integration role.",
       lang: "csharp",
       code: `using System;
@@ -486,6 +595,13 @@ class Program
     },
     {
       title: "Client App.config: allow large responses",
+      group: "Call it from another system",
+      explain: [
+        "maxReceivedMessageSize and maxBufferSize set the largest reply the client accepts: 52428800 bytes, which is 50 MB.",
+        "readerQuotas maxStringContentLength and maxArrayLength set the largest single text value. PdfBase64 is one big text value, so these must be large too.",
+        "sendTimeout and receiveTimeout set how long to wait for a big statement: 5 minutes here.",
+        "The endpoint address is the AOS server and port from the inbound port's WSDL.",
+      ],
       desc: "Without this, the client fails with \"maximum message size quota (65536) exceeded\". 50 MB is generous; adjust it to your largest statement.",
       lang: "xml",
       code: `<system.serviceModel>
@@ -511,6 +627,14 @@ class Program
     },
     {
       title: "Optional REST wrapper: GET /api/statements/{customerId} returns a PDF",
+      group: "Call it from another system",
+      explain: [
+        "This is a small web API that sits between modern callers and AX.",
+        "A caller opens GET /api/statements/US-001?company=usmf in a browser or app.",
+        "The API calls the AX SOAP service exactly like the console client does.",
+        "It decodes the Base64 and returns the PDF bytes with Content-Type application/pdf, so browsers show it directly.",
+        "An unknown customer becomes an HTTP 404 with the AX error message.",
+      ],
       desc: "For callers that can't use SOAP (mobile apps, web shops, modern APIs): a small ASP.NET Web API 2 project on a Windows server in the domain. It calls the AX service and returns the PDF directly.",
       lang: "csharp",
       code: `using System;
@@ -554,7 +678,21 @@ public class StatementsController : ApiController
       note: "Protect the API (HTTPS plus authentication, e.g. API keys or Entra ID) and check that the caller may see that customer's statement. Statements contain financial data.",
     },
     {
+      title: "How to check it worked",
+      group: "Test it and fix problems",
+      desc: "Go through these checks in order. Each one proves one more link in the chain.",
+      explain: [
+        "Report: print the statement manually for the customer. It shows the expected transactions.",
+        "Logic: run the TestCustStatementPdf job. The Infolog says OK, and the saved PDF opens.",
+        "Deployment: on the AOS, open the WSDL address in a browser. The service description loads.",
+        "Security: call it from SoapUI as the integration user. You get a response, not an authorization error.",
+        "Result: decode PdfBase64 (or use the C# client). The PDF matches the manual print, for the right customer and dates.",
+        "Errors: call it with an unknown customer and with a wrong company. You get a clear error, not a crash or an empty PDF.",
+      ],
+    },
+    {
       title: "Troubleshooting",
+      group: "Test it and fix problems",
       desc: "The errors you're most likely to meet when building and running this integration.",
       table: {
         head: ["Symptom", "Likely cause", "Fix"],

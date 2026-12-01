@@ -117,10 +117,10 @@
   }
 
   function moduleTabs(m) {
-    const tabs = [["overview", "Overview"], ["concepts", "Key concepts"], ["howto", "How-to guides"]];
-    if (m.examples) tabs.push(["examples", "Examples"]);
+    const tabs = [["overview", "Overview"], ["concepts", `Key concepts (${m.concepts.length})`], ["howto", `How-to guides (${m.tasks.length})`]];
+    if (m.examples) tabs.push(["examples", `Examples (${m.examples.length})`]);
     if (m.ax2012) tabs.push(["ax2012", "In AX 2012"]);
-    tabs.push(["tips", "Tips"], ["quiz", "Quiz"]);
+    tabs.push(["tips", "Tips"], ["quiz", `Quiz (${m.quiz.length})`]);
     return tabs;
   }
 
@@ -212,12 +212,48 @@
 
   // Renders a list of how-to guides. keyPrefix makes progress keys unique,
   // e.g. "gl:" for D365 guides or "einvoicing:ax:" for AX 2012 guides.
+  // Element ids used by the "On this page" jump links.
+  function domId(s) { return "s-" + String(s).replace(/[^a-z0-9]/gi, "-"); }
+
+  // "On this page" box. groups: [{ name, items: [{ id, label, done }] }]
+  function tocHtml(title, groups) {
+    const total = groups.reduce((n, g) => n + g.items.length, 0);
+    if (total < 3) return "";
+    return `
+      <nav class="card toc" aria-label="${esc(title)}">
+        <div class="toc-title">${esc(title)}</div>
+        ${groups.map((g) => `
+          <div class="toc-group">
+            ${g.name ? `<div class="toc-group-name">${esc(g.name)}</div>` : ""}
+            <ol>${g.items.map((it) => `<li><button type="button" class="toc-link" data-jump="${it.id}">
+              <span class="toc-num">${it.num}</span><span>${esc(it.label)}</span>${it.done ? ' <span class="toc-done" title="Practised">✓</span>' : ""}</button></li>`).join("")}</ol>
+          </div>`).join("")}
+      </nav>`;
+  }
+
+  function taskTocHtml(tasks, keyPrefix, title) {
+    return tocHtml(title, [{ name: "", items: tasks.map((t, i) => ({
+      id: domId(keyPrefix + i), num: i + 1, label: t.title, done: !!progress.tasks[keyPrefix + i] })) }]);
+  }
+
+  function bindJumps(body) {
+    body.querySelectorAll("[data-jump]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const el = document.getElementById(btn.dataset.jump);
+        if (!el) return;
+        const details = el.querySelector("details.code-block");
+        if (details) details.open = true;
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      })
+    );
+  }
+
   function taskListHtml(tasks, keyPrefix) {
     return tasks.map((t, i) => {
       const key = keyPrefix + i;
       const done = !!progress.tasks[key];
       return `
-        <article class="card task ${done ? "is-done" : ""}">
+        <article class="card task ${done ? "is-done" : ""}" id="${domId(key)}">
           <div class="task-head">
             <div>
               <h3>${i + 1}. ${esc(t.title)}</h3>
@@ -245,16 +281,43 @@
   }
 
   function renderHowTo(m, body) {
-    body.innerHTML = taskListHtml(m.tasks, m.id + ":");
+    body.innerHTML = taskTocHtml(m.tasks, m.id + ":", "Guides on this page") + taskListHtml(m.tasks, m.id + ":");
     bindTaskToggles(body, m, "howto");
+    bindJumps(body);
   }
 
-  // Examples: each may have a description, a table, a code block and a note.
-  function examplesHtml(examples) {
-    return examples.map((ex) => `
-      <article class="card example">
-        <h3>${esc(ex.title)}</h3>
+  // Examples: each may have a group, a description, an "explain" list of
+  // steps, a table, a code block and a note. Examples with the same group
+  // are shown together as "Part 1 · <group>", "Part 2 · …" in order of
+  // first appearance. Long code is collapsed behind "Show code".
+  const CODE_OPEN_MAX_LINES = 30;
+
+  function groupExamples(examples, prefix) {
+    const groups = [];
+    examples.forEach((ex) => {
+      const name = ex.group || "";
+      let g = groups.find((x) => x.name === name);
+      if (!g) groups.push((g = { name, items: [] }));
+      g.items.push(ex);
+    });
+    let num = 0;
+    groups.forEach((g) => g.items = g.items.map((ex) => ({ ex, num: ++num, id: domId(prefix + "-ex-" + num) })));
+    const grouped = groups.length > 1 || groups[0].name;
+    groups.forEach((g, i) => { g.label = grouped ? `Part ${i + 1} · ${g.name}` : ""; });
+    return groups;
+  }
+
+  function exampleCardHtml({ ex, num, id }) {
+    const lines = ex.code ? ex.code.split("\n").length : 0;
+    return `
+      <article class="card example" id="${id}">
+        <div class="ex-head"><span class="ex-num">${num}</span><h3>${esc(ex.title)}</h3></div>
         ${ex.desc ? `<p class="muted">${esc(ex.desc)}</p>` : ""}
+        ${ex.explain ? `
+          <div class="explain-box">
+            <div class="explain-title">${ex.code ? "What this code does, step by step" : "Step by step"}</div>
+            <ol>${ex.explain.map((e) => `<li>${esc(e)}</li>`).join("")}</ol>
+          </div>` : ""}
         ${ex.table ? `
           <div class="table-wrap"><table class="data-table">
             <thead><tr>${ex.table.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>
@@ -262,17 +325,34 @@
             ${ex.table.foot ? `<tfoot><tr>${ex.table.foot.map((c) => `<td>${esc(c)}</td>`).join("")}</tr></tfoot>` : ""}
           </table></div>` : ""}
         ${ex.code ? `
-          <div class="code-block">
-            <div class="code-head"><span>${esc(ex.lang || "code")}</span><button type="button" class="copy-btn">Copy</button></div>
+          <details class="code-block" ${lines <= CODE_OPEN_MAX_LINES ? "open" : ""}>
+            <summary class="code-head">
+              <span class="code-lang">${esc(ex.lang || "code")} · ${lines} lines</span>
+              <span class="code-actions">
+                <span class="code-toggle"><span class="when-closed">Show code ▾</span><span class="when-open">Hide code ▴</span></span>
+                <button type="button" class="copy-btn">Copy</button>
+              </span>
+            </summary>
             <pre><code>${esc(ex.code)}</code></pre>
-          </div>` : ""}
+          </details>` : ""}
         ${ex.note ? `<div class="tip"><strong>Note:</strong> ${esc(ex.note)}</div>` : ""}
-      </article>`).join("");
+      </article>`;
+  }
+
+  function examplesHtml(examples, prefix) {
+    const groups = groupExamples(examples, prefix);
+    const toc = tocHtml("Examples on this page", groups.map((g) => ({
+      name: g.label, items: g.items.map((it) => ({ id: it.id, num: it.num, label: it.ex.title })) })));
+    return toc + groups.map((g) => `
+      ${g.label ? `<h2 class="section-title part-title">${esc(g.label)}</h2>` : ""}
+      ${g.items.map(exampleCardHtml).join("")}`).join("");
   }
 
   function bindCopyButtons(body) {
     body.querySelectorAll(".copy-btn").forEach((btn) =>
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         const text = btn.closest(".code-block").querySelector("code").textContent;
         const done = (label) => { btn.textContent = label; setTimeout(() => { btn.textContent = "Copy"; }, 1500); };
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -285,8 +365,9 @@
   }
 
   function renderExamples(examples, body) {
-    body.innerHTML = examplesHtml(examples);
+    body.innerHTML = examplesHtml(examples, "ex");
     bindCopyButtons(body);
+    bindJumps(body);
   }
 
   function renderAx2012(m, body) {
@@ -297,11 +378,13 @@
         ${ax.intro.map((p) => `<p>${esc(p)}</p>`).join("")}
       </div>
       <h2 class="section-title">Step by step in AX 2012</h2>
+      ${taskTocHtml(ax.tasks, m.id + ":ax:", "AX 2012 guides")}
       ${taskListHtml(ax.tasks, m.id + ":ax:")}
-      ${ax.examples ? `<h2 class="section-title">AX 2012 examples</h2>${examplesHtml(ax.examples)}` : ""}
+      ${ax.examples ? `<h2 class="section-title">AX 2012 examples</h2>${examplesHtml(ax.examples, "ax")}` : ""}
       ${ax.tips ? `<h2 class="section-title">AX 2012 tips</h2><div class="card"><ul class="tips-list">${ax.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}`;
     bindTaskToggles(body, m, "ax2012");
     bindCopyButtons(body);
+    bindJumps(body);
   }
 
   function renderTips(m, body) {
@@ -603,6 +686,18 @@
   });
 
   route();
+
+  // ------------------------------------------------------------------ back to top
+  const topBtn = document.createElement("button");
+  topBtn.type = "button";
+  topBtn.className = "to-top";
+  topBtn.setAttribute("aria-label", "Back to top");
+  topBtn.textContent = "↑ Top";
+  topBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+  document.body.appendChild(topBtn);
+  const toggleTop = () => topBtn.classList.toggle("show", window.scrollY > 700);
+  window.addEventListener("scroll", toggleTop, { passive: true });
+  toggleTop();
 
   // ------------------------------------------------------------------ offline / installable app
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
