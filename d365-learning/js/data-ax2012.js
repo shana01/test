@@ -10,7 +10,7 @@ window.D365_MODULES.push({
   name: "AX 2012 Integrations",
   area: "integration",
   summary: "Build integrations in Dynamics AX 2012 with AIF services and ports. Worked example: a web service that receives a customer ID and returns the Customer account statement as a PDF.",
-  related: ["integrations", "ar", "dataexport"],
+  related: ["d365stmt", "integrations", "ar", "dataexport"],
   overview: [
     "Dynamics AX 2012 (R2/R3) exposes business logic to other systems through the Application Integration Framework (AIF). An external system calls a web service (SOAP over WCF). AX runs X++ code on the AOS in the company you choose, and sends a response back.",
     "There are three kinds of AIF services. Document services exchange business documents such as sales orders and customers (CustCustomerService). System services are built in for queries and metadata. Custom services are X++ classes you write yourself, for any logic that isn't a plain document, such as \"give me this customer's statement as a PDF\".",

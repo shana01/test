@@ -4,12 +4,12 @@ A self-paced learning app for **Microsoft Dynamics 365 Finance & Operations** (F
 
 ## Features
 
-- **21 modules** in five areas:
+- **22 modules** in five areas:
   - **Foundations:** Getting started and navigation; Organization and system administration
   - **Finance:** General ledger, Accounts payable, Accounts receivable, Cash and bank, Fixed assets, Budgeting, E-invoicing
   - **Supply chain:** Product information, Procurement, Sales, Inventory, Warehouse, Production, Master planning
   - **Projects and people:** Project management and accounting, Human resources
-  - **Integrations and data:** Integrations and connectors (OData, custom services, business events, the Power Automate / Logic Apps connector, recurring integrations, dual-write); Data export and databases (BYOD to Azure SQL, change tracking, Synapse Link / Fabric, database movement); AX 2012 integrations (AIF custom services, with a worked example: a web service that takes a customer ID and returns the customer account statement as a PDF)
+  - **Integrations and data:** Integrations and connectors (OData, custom services, business events, the Power Automate / Logic Apps connector, recurring integrations, dual-write); Data export and databases (BYOD to Azure SQL, change tracking, Synapse Link / Fabric, database movement); AX 2012 integrations (AIF custom services, with a worked example: a web service that takes a customer ID and returns the customer account statement as a PDF); D365 F&O Statement PDF Service (the same example as a REST/JSON custom service, with an Entra ID token, in-memory PDF rendering and a Logic App wrapper)
 - Each module has an **overview**, **key concepts**, **step-by-step how-to guides** with menu paths, **tips**, and a **quiz**.
 - **E-invoicing** also has worked **examples** (PEPPOL/UBL XML, the Saudi ZATCA QR code, Egypt ETA JSON, field mapping) and an **In AX 2012** tab covering AIF, the XSLT transform, middleware and an X++ QR helper. The integration modules have the same Examples and In AX 2012 tabs (HTTP calls, X++, C#, SQL).
 - **End-to-end processes** (Procure-to-Pay, Order-to-Cash, Record-to-Report, Plan-to-Produce) show how the modules connect.
@@ -39,7 +39,7 @@ When you change a cached file, the app shows the update on its next launch. If y
 
 ## Adding or editing content
 
-All learning content is in [`js/data.js`](js/data.js), the Integrations & Data modules are in [`js/data-integrations.js`](js/data-integrations.js), and AX 2012 Integrations is in [`js/data-ax2012.js`](js/data-ax2012.js). To add a module, add an object to `D365_MODULES` with these fields:
+All learning content is in [`js/data.js`](js/data.js), the Integrations & Data modules are in [`js/data-integrations.js`](js/data-integrations.js), AX 2012 Integrations is in [`js/data-ax2012.js`](js/data-ax2012.js), and the D365 F&O Statement PDF Service is in [`js/data-d365stmt.js`](js/data-d365stmt.js). To add a module, add an object to `D365_MODULES` with these fields:
 
 ```js
 {
