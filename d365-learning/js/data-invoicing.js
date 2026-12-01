@@ -13,7 +13,7 @@
     name: "Invoicing (Customer & Vendor)",
     area: "finance",
     summary: "Every kind of invoice in D365 F&O, step by step: sales order invoices, partial and summary invoicing, free text and recurring invoices, credit notes, vendor invoices with matching and approval, and what each one posts to the ledger.",
-    related: ["ar", "ap", "sales", "procurement", "einvoicing"],
+    related: ["ar", "ap", "sales", "procurement", "einvoicing", "ax2012inv"],
     overview: [
       "An invoice is the document that turns a business transaction into money owed. A customer (sales) invoice creates an amount the customer owes you. A vendor (purchase) invoice creates an amount you owe a supplier. In D365 F&O, posting an invoice is the moment the general ledger is updated: revenue or cost, sales tax, and the customer or vendor balance.",
       "There are several kinds of customer invoices. Sales order invoices bill goods and services from a sales order. Free text invoices bill anything that isn't on a sales order (fees, services, rent) and post straight to ledger accounts. Project invoices bill project hours and expenses. Credit notes reduce or cancel an invoice. Pro forma invoices are previews that post nothing.",

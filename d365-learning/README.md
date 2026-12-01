@@ -4,12 +4,12 @@ A self-paced learning app for **Microsoft Dynamics 365 Finance & Operations** (F
 
 ## Features
 
-- **23 modules** in five areas:
+- **24 modules** in five areas:
   - **Foundations:** Getting started and navigation; Organization and system administration
   - **Finance:** General ledger, Accounts payable, Accounts receivable, Cash and bank, Fixed assets, Budgeting, Invoicing (customer and vendor, with worked examples, vouchers and an AX 2012 tab), E-invoicing
   - **Supply chain:** Product information, Procurement, Sales, Inventory, Warehouse, Production, Master planning
   - **Projects and people:** Project management and accounting, Human resources
-  - **Integrations and data:** Integrations and connectors (OData, custom services, business events, the Power Automate / Logic Apps connector, recurring integrations, dual-write); Data export and databases (BYOD to Azure SQL, change tracking, Synapse Link / Fabric, database movement); AX 2012 integrations (AIF custom services, with a worked example: a web service that takes a customer ID and returns the customer account statement as a PDF); D365 F&O Statement PDF Service (the same example as a REST/JSON custom service, with an Entra ID token, in-memory PDF rendering and a Logic App wrapper)
+  - **Integrations and data:** Integrations and connectors (OData, custom services, business events, the Power Automate / Logic Apps connector, recurring integrations, dual-write); Data export and databases (BYOD to Azure SQL, change tracking, Synapse Link / Fabric, database movement); AX 2012 integrations (AIF custom services, with a worked example: a web service that takes a customer ID and returns the customer account statement as a PDF); AX 2012 invoice integrations (inbound and outbound: AIF invoice export, an outbox with retries, vendor and free text invoice import, a posting-request service and e-invoice status write-back); D365 F&O Statement PDF Service (the same example as a REST/JSON custom service, with an Entra ID token, in-memory PDF rendering and a Logic App wrapper)
 - Each module has an **overview**, **key concepts**, **step-by-step how-to guides** with menu paths, **tips**, and a **quiz**.
 - **E-invoicing** also has worked **examples** (PEPPOL/UBL XML, the Saudi ZATCA QR code, Egypt ETA JSON, field mapping) and an **In AX 2012** tab covering AIF, the XSLT transform, middleware and an X++ QR helper. The integration modules have the same Examples and In AX 2012 tabs (HTTP calls, X++, C#, SQL).
 - **End-to-end processes** (Procure-to-Pay, Order-to-Cash, Record-to-Report, Plan-to-Produce) show how the modules connect.
