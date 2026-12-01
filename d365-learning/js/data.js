@@ -284,6 +284,7 @@ window.D365_MODULES = [
     name: "Accounts Payable",
     area: "finance",
     summary: "Manage vendors, record vendor invoices, match them to purchase orders, and pay suppliers.",
+    related: ["invoicing", "procurement", "cash"],
     overview: [
       "Accounts payable (AP) handles what the organization owes its suppliers. It covers vendor master data, invoice entry, invoice matching and approval, and payments.",
       "Vendor invoices can be linked to a purchase order (PO invoice) or entered without one (non-PO invoice in an invoice journal). Matching policies compare invoice to PO and product receipt to catch differences.",
@@ -367,6 +368,7 @@ window.D365_MODULES = [
     name: "Accounts Receivable & Credit",
     area: "finance",
     summary: "Customers, free text invoices, customer payments, collections and credit management.",
+    related: ["invoicing", "sales", "einvoicing"],
     overview: [
       "Accounts receivable (AR) tracks what customers owe. Invoices come from sales orders (Sales and marketing) or from free text invoices for services and non-stock charges.",
       "Customer payments are recorded in the customer payment journal and settled against open invoices. Collections tools help follow up on overdue balances.",
@@ -607,7 +609,7 @@ window.D365_MODULES = [
     name: "E-Invoicing",
     area: "finance",
     summary: "Send invoices to tax authorities and customers in a legally required electronic format, using Electronic reporting and the Electronic invoicing service. Includes worked examples and an AX 2012 guide.",
-    related: ["integrations", "ax2012int", "dataexport", "ar"],
+    related: ["invoicing", "integrations", "ax2012int", "dataexport", "ar"],
     overview: [
       "An electronic invoice (e-invoice) is a structured file, usually XML or JSON, that a computer can read without a person retyping it. A PDF sent by email is not an e-invoice. Many countries now require e-invoicing by law, and the rules differ a lot between countries.",
       "There are two main models. In the clearance model, the invoice must be sent to the tax authority and approved before (or right after) it is issued: for example Saudi Arabia (ZATCA Phase 2 for B2B), Egypt (ETA), India (IRN), Italy (SDI) and Mexico (CFDI). In the post-audit model, invoices go directly between companies, often over the PEPPOL network, and the tax authority checks them later.",
@@ -1221,6 +1223,7 @@ ARNBbCBOb29yIFRyYWRpbmcgQ28uAg8zMDAwMDAwMDAwMDAwMDMDFDIwMjYtMTEtMzBUMTA6MTU6MDBa
     name: "Sales & Marketing",
     area: "scm",
     summary: "Sales quotations, sales orders, pricing, packing slips and invoicing — the Order-to-Cash process.",
+    related: ["invoicing", "ar", "inventory"],
     overview: [
       "Sales and marketing covers quotations, sales orders, pricing and discounts, and the documents sent to customers.",
       "A typical sales order goes through: create order > confirm > reserve and pick > packing slip (ship) > invoice. Each step updates inventory and, at invoice, the general ledger and accounts receivable.",

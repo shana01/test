@@ -4,9 +4,9 @@ A self-paced learning app for **Microsoft Dynamics 365 Finance & Operations** (F
 
 ## Features
 
-- **22 modules** in five areas:
+- **23 modules** in five areas:
   - **Foundations:** Getting started and navigation; Organization and system administration
-  - **Finance:** General ledger, Accounts payable, Accounts receivable, Cash and bank, Fixed assets, Budgeting, E-invoicing
+  - **Finance:** General ledger, Accounts payable, Accounts receivable, Cash and bank, Fixed assets, Budgeting, Invoicing (customer and vendor, with worked examples, vouchers and an AX 2012 tab), E-invoicing
   - **Supply chain:** Product information, Procurement, Sales, Inventory, Warehouse, Production, Master planning
   - **Projects and people:** Project management and accounting, Human resources
   - **Integrations and data:** Integrations and connectors (OData, custom services, business events, the Power Automate / Logic Apps connector, recurring integrations, dual-write); Data export and databases (BYOD to Azure SQL, change tracking, Synapse Link / Fabric, database movement); AX 2012 integrations (AIF custom services, with a worked example: a web service that takes a customer ID and returns the customer account statement as a PDF); D365 F&O Statement PDF Service (the same example as a REST/JSON custom service, with an Entra ID token, in-memory PDF rendering and a Logic App wrapper)
