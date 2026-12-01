@@ -13,7 +13,7 @@ window.D365_MODULES.push(
     name: "Integrations & Connectors",
     area: "integration",
     summary: "Connect D365 F&O to other systems: OData APIs, custom services, business events, Power Automate / Logic Apps connectors, recurring file integrations and dual-write, including e-invoicing providers.",
-    related: ["einvoicing", "dataexport", "orgadmin"],
+    related: ["ax2012int", "einvoicing", "dataexport", "orgadmin"],
     overview: [
       "Almost every D365 F&O project integrates with something: banks, e-invoicing portals, e-commerce, CRM, warehouses, payroll or a data warehouse. D365 F&O is a cloud service, so you never connect straight to its database. You integrate through supported APIs that run the normal business logic and security.",
       "Most integrations are built on data entities, a business-friendly view over one or more tables (for example CustomersV3 or SalesOrderHeadersV2). The same entity can be used by OData (real-time REST), by the Data management framework (files and packages), by dual-write and by BYOD export.",
