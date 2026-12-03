@@ -609,12 +609,14 @@ window.D365_MODULES = [
     name: "E-Invoicing",
     area: "finance",
     summary: "Send invoices to tax authorities and customers in a legally required electronic format, using Electronic reporting and the Electronic invoicing service. Includes worked examples and an AX 2012 guide.",
-    related: ["invoicing", "integrations", "ax2012int", "dataexport", "ar"],
+    related: ["invoicing", "integrations", "ax2012inv", "ax2012int", "dataexport", "ar"],
     overview: [
       "An electronic invoice (e-invoice) is a structured file, usually XML or JSON, that a computer can read without a person retyping it. A PDF sent by email is not an e-invoice. Many countries now require e-invoicing by law, and the rules differ a lot between countries.",
       "There are two main models. In the clearance model, the invoice must be sent to the tax authority and approved before (or right after) it is issued: for example Saudi Arabia (ZATCA Phase 2 for B2B), Egypt (ETA), India (IRN), Italy (SDI) and Mexico (CFDI). In the post-audit model, invoices go directly between companies, often over the PEPPOL network, and the tax authority checks them later.",
       "D365 F&O handles e-invoicing in two layers. Electronic reporting (ER) turns posted invoices into the required file format using configurations from Microsoft's Global repository. The Electronic invoicing service is managed in the Globalization Studio workspace. It signs the file, sends it to the tax authority or network, and returns the response (status, unique ID, QR code), which is stored against the invoice.",
       "You keep posting sales invoices, free text invoices and project invoices exactly as before. E-invoicing adds a submission step after posting, and a log where you follow up rejected documents.",
+      "Getting e-invoicing right is mostly about data quality and process, not technology. Every invoice must carry correct tax registration numbers, addresses, item and unit codes and tax categories, and someone must watch for rejections every day, because a rejected invoice may not be legally valid.",
+      "Mandates keep spreading: Saudi Arabia, Egypt, India, Mexico and Italy already require clearance. Belgium, Poland, France and Germany are rolling out B2B mandates from 2025 to 2028, the UAE is introducing e-invoicing, and the EU's VAT in the Digital Age (ViDA) package plans e-invoicing for cross-border B2B trade from 2030. Plan e-invoicing as an ongoing capability, not a one-off project.",
     ],
     concepts: [
       { term: "E-invoice", def: "A structured, machine-readable invoice file (XML/JSON) in a format defined by law or a standard. A scanned image or PDF does not count." },
@@ -631,6 +633,17 @@ window.D365_MODULES = [
       { term: "UUID / IRN", def: "The unique ID given to an invoice. In some countries, such as India (IRN), the tax authority issues it." },
       { term: "QR code (ZATCA)", def: "A code printed on Saudi invoices containing seller, VAT number, time stamp and totals encoded as TLV in Base64." },
       { term: "Credit note", def: "Corrections to a cleared e-invoice are normally made with a credit note that references the original. You can't simply delete or change the original." },
+      { term: "Standard vs simplified tax invoice (KSA)", def: "Saudi standard tax invoices are B2B/B2G and must be cleared by ZATCA before they go to the buyer. Simplified tax invoices are B2C and are reported to ZATCA within 24 hours." },
+      { term: "CSID (Cryptographic Stamp Identifier)", def: "The certificate ZATCA issues to each invoicing unit after onboarding. First a compliance CSID for testing, then a production CSID. It's used to stamp (sign) every invoice." },
+      { term: "Invoice hash and PIH", def: "Each Saudi invoice contains its own SHA-256 hash and the Previous Invoice Hash (PIH) of the invoice before it, forming a chain that makes deleting or changing invoices detectable." },
+      { term: "ICV (Invoice Counter Value)", def: "A sequential counter per invoicing unit in Saudi invoices that can't be reset, so gaps can be detected." },
+      { term: "Cryptographic stamp", def: "An electronic signature (in KSA, ECDSA with XAdES) that proves who issued the invoice and that it hasn't changed." },
+      { term: "IRN and IRP (India)", def: "The Invoice Registration Portal (IRP) validates Indian B2B e-invoices and returns an Invoice Reference Number (IRN, a 64-character hash) and a signed QR code." },
+      { term: "GSTIN / EGS / GS1 codes", def: "Identifiers tax authorities validate: India's GST registration number (GSTIN), and Egypt's item codes, either internal codes registered with ETA (EGS) or global GS1 barcodes." },
+      { term: "Peppol access point (4-corner model)", def: "Sender, sender's access point, receiver's access point, receiver. In the 5-corner model, used for example by the UAE, the tax authority receives a copy as the fifth corner." },
+      { term: "EN 16931", def: "The European standard for the e-invoice semantic data model and business rules (BR-…), on which Peppol BIS Billing 3.0 and many national formats are built." },
+      { term: "Debit note", def: "A document that increases the amount of an earlier invoice, e.g. for a missed charge. In UBL it uses type code 383; credit notes use 381." },
+      { term: "Archiving", def: "Keeping the legally valid e-invoice (usually the signed XML, not the PDF) unchanged and readable for the legal period, often 6–10 years." },
     ],
     tasks: [
       {
@@ -702,6 +715,77 @@ window.D365_MODULES = [
           "Open the accepted log entry to see the returned files (for example the signed XML or the QR code).",
         ],
       },
+      {
+        title: "Store certificates and secrets in Azure Key Vault",
+        path: "Azure portal > Key vaults > Create",
+        steps: [
+          "Create a Key Vault in the same region as your D365 environment, owned by your company's Azure subscription.",
+          "Import or generate the signing certificates (e.g. the ETA e-seal or the ZATCA CSID) under Certificates, and add API secrets (client IDs, passwords) under Secrets.",
+          "Give the Electronic invoicing service read access (Get/List on secrets and certificates), as described on Microsoft Learn for your service version.",
+          "In Globalization Studio, register the Key Vault for your service environment and reference the certificate and secret names in the feature's setups.",
+          "Write down each certificate's expiry date and set a reminder. An expired certificate stops all submissions.",
+        ],
+        tip: "Use a separate Key Vault, or at least separate secrets, for test and production, so a test setup can never sign live invoices.",
+      },
+      {
+        title: "Onboard with the tax authority (example: Saudi ZATCA Phase 2)",
+        path: "ZATCA Fatoora portal + D365 (Microsoft's Saudi Arabia e-invoicing setup guide)",
+        steps: [
+          "Sign in to the Fatoora portal and generate a one-time password (OTP) for each invoicing unit (e.g. each branch or system).",
+          "In D365, follow Microsoft's Saudi onboarding steps: generate a certificate signing request (CSR) with your VAT number and unit details, and submit it with the OTP.",
+          "ZATCA returns a compliance CSID. Run the compliance checks: submit sample standard and simplified invoices, credit notes and debit notes.",
+          "When all checks pass, request the production CSID and store it in Key Vault. The invoicing unit can now clear and report live invoices.",
+          "Repeat for every invoicing unit, and renew CSIDs before they expire.",
+        ],
+        tip: "Do the whole onboarding in the ZATCA simulation environment first. Production onboarding is quick once you have a working sandbox setup.",
+      },
+      {
+        title: "Correct an accepted e-invoice (credit or debit note)",
+        path: "Sales and marketing > Sales orders > Sell > Create > Credit note / Accounts receivable > Invoices > All free text invoices",
+        steps: [
+          "Never change or cancel a cleared invoice in D365. It's final at the tax authority.",
+          "Create a credit note that references the original invoice (to reduce or cancel it), or a debit note (to increase it).",
+          "Enter the reason: most authorities require a reason code or text on credit and debit notes (e.g. KSA requires the reason and the original invoice reference).",
+          "Post it and submit it like any invoice. It's validated and gets its own UUID and QR.",
+          "If the whole invoice was wrong, post a new, correct invoice after the credit note.",
+        ],
+        tip: "Some countries allow cancellation instead of a credit note within a short window (e.g. India within 24 hours on the IRP, Egypt within a few days). Check your country's rule before choosing.",
+      },
+      {
+        title: "Receive vendor e-invoices",
+        path: "Organization administration > Setup > Electronic document parameters / Organization administration > Periodic > Electronic documents > Receive electronic documents",
+        steps: [
+          "Check that your country's Electronic invoicing feature supports import (several do, e.g. Peppol-based and some clearance countries).",
+          "Set up the import channel in the feature and in Electronic document parameters (for example a mailbox, SharePoint folder, Azure storage or your Peppol provider).",
+          "Run Receive electronic documents, or schedule it as a batch job. Received e-invoices become pending vendor invoices.",
+          "Vendors are found by tax registration number and items by vendor item numbers, so keep both up to date.",
+          "AP then matches, approves and posts them as usual (see Invoicing > Vendor invoices).",
+        ],
+        tip: "Keep the received XML attached to the pending invoice. It's the legal original, not the PDF.",
+      },
+      {
+        title: "Daily monitoring routine",
+        path: "Organization administration > Periodic > Electronic documents > Electronic document submission log",
+        steps: [
+          "Every morning, filter the submission log on failed and rejected statuses from the last days.",
+          "Check that the submit batch job ran on schedule (System administration > Inquiries > Batch jobs).",
+          "Fix master data errors (addresses, registration numbers, item codes), then resubmit. Fix content errors with a credit note and a new invoice.",
+          "Compare the number of posted invoices with submitted and accepted ones for the day. They should match.",
+          "Report recurring errors to the master data owners so they're fixed at the source.",
+        ],
+        tip: "Clearance countries can impose penalties for late or missing submissions. Treat a growing rejected list as an incident, not a backlog.",
+      },
+      {
+        title: "Go-live cut-over",
+        path: "Project plan / Feature management / Electronic document parameters",
+        steps: [
+          "Before the go-live date: complete onboarding in production, deploy the feature to the production service environment, and point D365 production to it.",
+          "Clean master data: run a check of customer VAT numbers and addresses, item codes and units, and fix the gaps.",
+          "On the go-live date: enable the features and the submit batch job. Post a first low-value real invoice and follow it through to Accepted.",
+          "Agree the fallback if the authority is down (keep posting, queue submissions, retry) and who decides.",
+          "For the first 2 weeks, hold a daily check-in between AR, IT and the tax team on the submission log.",
+        ],
+      },
     ],
     tips: [
       "Start in a sandbox connected to the tax authority's test (simulation) portal. Most countries provide one, and you should test there before going live.",
@@ -709,6 +793,10 @@ window.D365_MODULES = [
       "Keep a checklist per country of required fields (tax registration numbers, address parts, item/unit codes). Validate them when creating customers and products.",
       "Timing matters: clearance countries often require submission within a fixed time after posting (for example within 24 hours for ZATCA B2C reporting). Run the submit batch frequently.",
       "Mandate dates and rules change often. Check Microsoft Learn's country e-invoicing pages and the tax authority's website before every go-live.",
+      "Run a master data clean-up before go-live: VAT and registration numbers, full addresses (building number, postal code), item codes (GS1/EGS/HS) and units of measure.",
+      "Archive the legally valid file (signed XML plus the authority's response), not just the PDF, for the legal retention period.",
+      "Monitor certificate and secret expiry dates. They are the most common cause of a sudden total stop.",
+      "Keep test and production strictly separate: different Key Vault secrets, service environments and authority endpoints.",
     ],
     quiz: [
       { q: "Which of these is an e-invoice in the legal sense?", options: ["A PDF invoice sent by email", "A scanned paper invoice", "A structured XML/JSON invoice in the required format", "A printed invoice with a stamp"], answer: 2, explain: "An e-invoice must be structured and machine-readable, in the format the law or standard defines." },
@@ -718,11 +806,72 @@ window.D365_MODULES = [
       { q: "An e-invoice was already cleared by the tax authority but has an error. What do you do?", options: ["Delete the invoice", "Edit the posted invoice", "Issue a credit note referencing the original", "Resubmit the same invoice"], answer: 2, explain: "Cleared invoices are final. Correct them with a credit (or debit) note." },
       { q: "What does the ZATCA QR code contain?", options: ["The full invoice XML", "TLV-encoded seller name, VAT number, timestamp, total and VAT, in Base64", "Only the invoice number", "A link to the company website"], answer: 1, explain: "Phase 1 QR tags 1–5 are seller name, VAT number, timestamp, invoice total and VAT total, TLV-encoded and Base64'd. Phase 2 adds hash and signature tags." },
       { q: "In AX 2012, which framework is normally used to export invoices as XML?", options: ["Electronic invoicing service", "Application Integration Framework (AIF)", "Globalization Studio", "Power Automate only"], answer: 1, explain: "AX 2012 has no Electronic invoicing service. Invoices are exported with AIF document services (SalesSalesInvoiceService) plus a transform and middleware." },
+      { q: "In Saudi Arabia, what happens to a standard (B2B) tax invoice before it goes to the buyer?", options: ["Nothing, it's sent directly", "It's cleared by ZATCA, which validates and stamps it", "It's printed and stamped by hand", "It's reported once a month"], answer: 1, explain: "Standard tax invoices follow the clearance model. Simplified (B2C) invoices are reported within 24 hours." },
+      { q: "What is the Previous Invoice Hash (PIH) for?", options: ["Faster printing", "Chaining each invoice to the one before, so deleted or changed invoices are detectable", "Calculating VAT", "Storing the customer's address"], answer: 1, explain: "Each invoice carries the hash of the previous one, forming a tamper-evident chain." },
+      { q: "What does India's IRP return for a valid B2B e-invoice?", options: ["A PDF", "An IRN (64-character hash) and a signed QR code", "A payment link", "Nothing"], answer: 1, explain: "The Invoice Registration Portal returns the IRN and a signed QR code that must be printed on the invoice." },
+      { q: "Which file should you archive as the legal e-invoice?", options: ["Only the PDF", "The signed XML (plus the authority's response)", "A screenshot", "The Excel export"], answer: 1, explain: "The structured, signed file is the legal original. The PDF is just a visual copy." },
+      { q: "Submissions suddenly fail for every invoice since this morning. What do you check first?", options: ["Customer credit limits", "Certificate or secret expiry, and the connection to the authority", "Number sequences", "The chart of accounts"], answer: 1, explain: "When everything fails at once, it's usually an expired certificate or secret, or a connectivity problem, not invoice data." },
     ],
 
     examples: [
       {
+        title: "What is e-invoicing? (in plain words)",
+        group: "Understand it",
+        desc: "The whole idea in six steps, without technical terms.",
+        explain: [
+          "You sell something and post the invoice in D365 as usual.",
+          "Instead of (or as well as) emailing a PDF, D365 turns the invoice into a structured file (XML or JSON) that computers can read.",
+          "The file is signed electronically, so nobody can change it unnoticed.",
+          "Depending on the country, it goes to the tax authority to be approved (clearance), is reported to them (reporting), or goes straight to the customer over a network like Peppol.",
+          "The authority's answer comes back: accepted with a unique ID and QR code, or rejected with reasons. D365 stores it with the invoice.",
+          "The customer receives a legally valid invoice, and the tax authority already knows about it. That is why rejections must be fixed quickly.",
+        ],
+      },
+      {
+        title: "The life of an e-invoice in D365",
+        group: "Understand it",
+        desc: "From posting to acceptance, with the statuses you'll see in the submission log (names vary slightly by version and country).",
+        explain: [
+          "Posted: the invoice is posted in D365 as usual. Nothing has been sent yet.",
+          "Submitted: the submit job (or batch) sends it to the Electronic invoicing service.",
+          "Processing: the service converts it with the ER format, signs it with the certificate from Key Vault, and sends it to the authority or network.",
+          "Accepted or completed: the authority's response (UUID, IRN, QR, signed file) is saved in the submission log and can be printed on the invoice.",
+          "Rejected or failed: the log shows the error. Fix the data and resubmit, or correct it with a credit note if it was already accepted.",
+        ],
+        lang: "text",
+        code: `  D365 F&O                               Electronic invoicing service              Tax authority / network
+  ────────                               ────────────────────────────              ───────────────────────
+  Post invoice ──► Submit electronic ──► transform (ER) ──► sign (Key Vault) ──► validate / clear / report
+                   documents (batch)                                                   │
+  Submission log ◄─────────────── response: status, UUID / IRN, QR, signed XML ◄────────┘
+       │
+       ├─ Accepted  → print QR on invoice, archive the signed XML
+       └─ Rejected  → fix master data → Resubmit   (already accepted? → credit note)`,
+      },
+      {
+        title: "Clearance, reporting and post-audit compared",
+        group: "Understand it",
+        desc: "The three e-invoicing models and what they mean for your daily work.",
+        table: {
+          head: ["", "Clearance", "Real-time reporting", "Post-audit / exchange"],
+          rows: [
+            ["What happens", "The authority must validate the invoice before it's valid or sent", "The invoice is valid when issued, and a copy is reported within hours", "Invoices go between companies; the authority audits later"],
+            ["Examples", "KSA B2B (standard), Egypt, India (IRN), Italy (SDI), Mexico (CFDI), Poland (KSeF)", "KSA B2C (simplified, within 24 hours)", "Peppol in the Nordics and Benelux, EU cross-border today"],
+            ["If the authority is down", "You may not be able to issue valid invoices, so you need a fallback plan", "Queue and report later, within the deadline", "Little impact"],
+            ["Daily effort", "High: watch rejections constantly", "Medium: watch the reporting deadline", "Low: watch delivery failures"],
+            ["D365 support", "Electronic invoicing features per country", "Same features (reporting mode)", "Peppol formats via ER + an access point provider"],
+          ],
+        },
+      },
+      {
         title: "Worked example: a simple 15% VAT invoice",
+        group: "Build the invoice data",
+        explain: [
+          "Each line's net amount is quantity × unit price: 4 × 150.00 = 600.00 and 2 × 200.00 = 400.00.",
+          "VAT is calculated per line or per rate: 15% of 600.00 = 90.00 and 15% of 400.00 = 60.00.",
+          "The invoice totals are the sums: net 1,000.00, VAT 150.00, payable 1,150.00.",
+          "E-invoice validators recalculate these totals. If your rounding (per line vs per invoice) differs from the format's rules, the invoice is rejected.",
+        ],
         desc: "The numbers every e-invoice format needs. Line amounts are calculated before tax, tax is calculated per VAT rate, and the payable amount is the total including tax.",
         table: {
           head: ["Line", "Item", "Qty", "Unit price", "Line net", "VAT 15%", "Line total"],
@@ -736,6 +885,13 @@ window.D365_MODULES = [
       },
       {
         title: "Field mapping: D365 invoice to e-invoice (UBL)",
+        group: "Build the invoice data",
+        explain: [
+          "Left column: the field on the posted invoice in D365.",
+          "Middle column: where D365 gets the value, which is where you fix it when it's wrong.",
+          "Right column: the UBL element in the e-invoice that the tax authority or receiver validates.",
+          "When a rejection names a UBL element (e.g. a missing buyer CompanyID), use this table to find the D365 field to fix.",
+        ],
         desc: "How fields on a posted D365 customer invoice end up in a UBL-based e-invoice (PEPPOL BIS 3.0 or ZATCA). The ER format does this mapping for you; this table helps you understand rejections.",
         table: {
           head: ["D365 field", "Where it comes from", "UBL element"],
@@ -755,6 +911,14 @@ window.D365_MODULES = [
       },
       {
         title: "PEPPOL BIS Billing 3.0 (UBL 2.1), abbreviated",
+        group: "Build the invoice data",
+        explain: [
+          "CustomizationID and ProfileID say which standard the invoice follows (Peppol BIS Billing 3.0). Receivers validate against it.",
+          "ID, IssueDate and InvoiceTypeCode (380 = invoice, 381 = credit note) identify the document.",
+          "AccountingSupplierParty and AccountingCustomerParty hold seller and buyer, including their Peppol EndpointID (the network address) and VAT number.",
+          "TaxTotal gives the VAT per category and rate. LegalMonetaryTotal gives net, tax-inclusive and payable amounts.",
+          "Each InvoiceLine has quantity with a UN/ECE unit code, net amount, item name, tax category and price.",
+        ],
         desc: "The XML generated for the worked example and sent to a PEPPOL Access Point. Address blocks, payment means and the second line are left out to keep it short. The 15% rate is kept from the worked example for consistency; use your country's real rate (for example 21% in Belgium).",
         lang: "xml",
         code: `<?xml version="1.0" encoding="UTF-8"?>
@@ -820,6 +984,14 @@ window.D365_MODULES = [
       },
       {
         title: "Saudi Arabia (ZATCA): QR code contents",
+        group: "Countries in detail",
+        explain: [
+          "Take the five values: seller name, VAT number, timestamp, total with VAT, and VAT total.",
+          "For each value write 1 byte for the tag number, 1 byte for its length in bytes, then the value's UTF-8 bytes (TLV).",
+          "Join the five TLV blocks into one byte string.",
+          "Base64-encode the bytes. That text is what's printed as the QR code.",
+          "In Phase 2, tags 6–9 (invoice hash, signature, public key, and ZATCA's stamp signature for simplified invoices) are added by the Electronic invoicing service.",
+        ],
         desc: "Every Saudi tax invoice and simplified (B2C) invoice carries a QR code. Phase 1 needs 5 fields. Each field is written as Tag (1 byte), Length (1 byte), Value (UTF-8 bytes), the fields are joined, and the result is Base64-encoded. Phase 2 adds tags for the invoice hash, the signature and the public key, which the Electronic invoicing service generates.",
         table: {
           head: ["Tag", "Field", "Example value"],
@@ -840,7 +1012,96 @@ ARNBbCBOb29yIFRyYWRpbmcgQ28uAg8zMDAwMDAwMDAwMDAwMDMDFDIwMjYtMTEtMzBUMTA6MTU6MDBa
         note: "A Saudi VAT number is 15 digits and starts and ends with 3. ZATCA's Fatoora portal and test tools can decode the QR to check it.",
       },
       {
+        title: "Saudi Arabia (ZATCA) Phase 2: what changes",
+        group: "Countries in detail",
+        desc: "Phase 1 (generation, December 2021) required electronic invoices with a QR code. Phase 2 (integration, from 2023 in waves by revenue) connects your system to ZATCA's Fatoora platform.",
+        explain: [
+          "Every invoice is a UBL 2.1 XML following ZATCA's rules, with a UUID, an invoice counter (ICV) and the previous invoice's hash (PIH).",
+          "Each invoice is hashed (SHA-256) and stamped with your CSID certificate (ECDSA signature).",
+          "Standard (B2B) invoices are sent for clearance. ZATCA validates and stamps them, and only the cleared invoice may be given to the buyer.",
+          "Simplified (B2C) invoices are given to the customer straight away (with a QR code) and reported to ZATCA within 24 hours.",
+          "Credit and debit notes must reference the original invoice and give a reason.",
+          "Your system must be onboarded per invoicing unit (OTP → CSR → compliance CSID → compliance checks → production CSID).",
+        ],
+        table: {
+          head: ["Document", "InvoiceTypeCode", "name attribute", "Flow"],
+          rows: [
+            ["Standard tax invoice (B2B)", "388", "0100000", "Clearance"],
+            ["Simplified tax invoice (B2C)", "388", "0200000", "Reporting (24 h)"],
+            ["Standard credit note", "381", "0100000", "Clearance"],
+            ["Simplified credit note", "381", "0200000", "Reporting"],
+            ["Standard debit note", "383", "0100000", "Clearance"],
+            ["Simplified debit note", "383", "0200000", "Reporting"],
+          ],
+        },
+      },
+      {
+        title: "ZATCA Phase 2 XML: the Saudi-specific parts",
+        group: "Countries in detail",
+        desc: "A simplified (B2C) invoice header with the elements ZATCA adds on top of standard UBL (shortened). Parties, totals and lines look like the Peppol example.",
+        explain: [
+          "UBLExtensions holds the cryptographic stamp (XAdES signature). It is added by the signing step, not typed in.",
+          "ProfileID reporting:1.0 and a UUID identify the document. Every invoice needs a new UUID.",
+          "InvoiceTypeCode 388 with name 0200000 means a simplified tax invoice (0100000 would be standard).",
+          "The ICV reference holds the invoice counter value, which increases by one for every invoice of the invoicing unit.",
+          "The PIH reference holds the Base64 hash of the previous invoice. The very first invoice uses ZATCA's fixed starting value, the hash of \"0\", shown here.",
+          "The QR reference holds the TLV/Base64 QR content, including the Phase 2 tags.",
+        ],
+        lang: "xml",
+        code: `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+         xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+         xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+         xmlns:ext="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2">
+  <ext:UBLExtensions>
+    <!-- cryptographic stamp (XAdES / ECDSA signature), added by the signing step -->
+  </ext:UBLExtensions>
+  <cbc:ProfileID>reporting:1.0</cbc:ProfileID>
+  <cbc:ID>SINV-000001</cbc:ID>
+  <cbc:UUID>3cf5ee18-ee25-44ea-a444-2c37ba7f28be</cbc:UUID>
+  <cbc:IssueDate>2026-11-30</cbc:IssueDate>
+  <cbc:IssueTime>10:15:00</cbc:IssueTime>
+  <cbc:InvoiceTypeCode name="0200000">388</cbc:InvoiceTypeCode>   <!-- simplified tax invoice -->
+  <cbc:DocumentCurrencyCode>SAR</cbc:DocumentCurrencyCode>
+  <cbc:TaxCurrencyCode>SAR</cbc:TaxCurrencyCode>
+
+  <cac:AdditionalDocumentReference>
+    <cbc:ID>ICV</cbc:ID>
+    <cbc:UUID>1</cbc:UUID>                                         <!-- invoice counter value -->
+  </cac:AdditionalDocumentReference>
+
+  <cac:AdditionalDocumentReference>
+    <cbc:ID>PIH</cbc:ID>                                           <!-- previous invoice hash -->
+    <cac:Attachment>
+      <cbc:EmbeddedDocumentBinaryObject mimeCode="text/plain">NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI0NjcyOWQ3M2EyN2ZiNTdlOQ==</cbc:EmbeddedDocumentBinaryObject>
+    </cac:Attachment>
+  </cac:AdditionalDocumentReference>
+
+  <cac:AdditionalDocumentReference>
+    <cbc:ID>QR</cbc:ID>
+    <cac:Attachment>
+      <cbc:EmbeddedDocumentBinaryObject mimeCode="text/plain">ARNBbCBOb29yIFRyYWRpbmcgQ28uAg8zMDAw…</cbc:EmbeddedDocumentBinaryObject>
+    </cac:Attachment>
+  </cac:AdditionalDocumentReference>
+
+  <cac:Signature>
+    <cbc:ID>urn:oasis:names:specification:ubl:signature:Invoice</cbc:ID>
+    <cbc:SignatureMethod>urn:oasis:names:specification:ubl:dsig:enveloped:xades</cbc:SignatureMethod>
+  </cac:Signature>
+
+  <!-- seller, buyer, tax totals, monetary totals and lines follow, as in the Peppol example -->
+</Invoice>`,
+        note: "Follow ZATCA's current XML implementation standard and validate sample files with ZATCA's SDK or the simulation portal. The Electronic invoicing service builds all of this for you from the posted D365 invoice.",
+      },
+      {
         title: "Egypt (ETA): invoice JSON, abbreviated",
+        group: "Countries in detail",
+        explain: [
+          "issuer and receiver identify both parties by tax registration number (type B = business) and address.",
+          "documentType I = invoice (C = credit note, D = debit note), with version 1.0.",
+          "Each invoice line needs an ETA-registered item code (EGS or GS1), a unit type, quantity, unit value, and tax items (T1 = VAT, with subtype and rate).",
+          "Totals are repeated at document level (sales total, net amount, tax totals, total amount) and must add up exactly.",
+          "Before submission the document is signed with the company's e-seal certificate, which adds the signatures block.",
+        ],
         desc: "Egypt's Tax Authority receives signed JSON documents. Every item needs an EGS or GS1 code registered with ETA, and every tax line uses ETA tax types (T1 = VAT). This is the 1,000 EGP + 14% VAT version of a single-line invoice.",
         lang: "json",
         code: `{
@@ -874,7 +1135,59 @@ ARNBbCBOb29yIFRyYWRpbmcgQ28uAg8zMDAwMDAwMDAwMDAwMDMDFDIwMjYtMTEtMzBUMTA6MTU6MDBa
         note: "ETA returns a UUID and a long ID for each accepted document. D365 stores them in the submission log so they can be printed on the invoice.",
       },
       {
+        title: "Egypt (ETA): the process step by step",
+        group: "Countries in detail",
+        desc: "What's needed around the JSON above for Egyptian e-invoicing.",
+        explain: [
+          "Register on the ETA portal and register your ERP system to get a client ID and secret for the API.",
+          "Register your item codes: internal EGS codes approved by ETA, or global GS1 barcodes. Every invoice line must use one.",
+          "Get an e-seal (signing certificate, often on a USB token or HSM) from an approved provider. In D365 it's used through the Electronic invoicing feature and Key Vault, or a signing service, depending on the setup.",
+          "Each posted invoice is converted to ETA JSON, signed, and submitted via the ETA API. ETA validates it and returns a UUID and long ID.",
+          "Issuers can cancel, and receivers can reject, documents only within a short window after submission (currently 7 days, but check the current rule). After that, use credit or debit notes.",
+          "B2C sales are covered by the separate e-receipt system, which has its own rollout.",
+        ],
+      },
+      {
+        title: "India: e-invoicing with IRN",
+        group: "Countries in detail",
+        desc: "B2B invoices of businesses above the turnover threshold are registered on the Invoice Registration Portal (IRP).",
+        explain: [
+          "The invoice is sent to the IRP as JSON in the government schema (supplier and buyer GSTIN, HSN codes, values).",
+          "The IRP validates it and generates the IRN: a 64-character SHA-256 hash of the supplier GSTIN, financial year, document type and document number.",
+          "The IRP returns the IRN, an acknowledgement number and date, and a signed QR code. The QR must be printed on the invoice.",
+          "An IRN can be cancelled on the IRP within 24 hours. After that, corrections need a credit note.",
+          "The e-invoice can also generate the e-way bill (the transport document) from the same data.",
+          "Duplicate document numbers are rejected, because the IRN is derived from the number. Keep number sequences unique per financial year.",
+        ],
+        table: {
+          head: ["Printed on the invoice", "Comes from"],
+          rows: [
+            ["IRN (64 characters)", "IRP response"],
+            ["Acknowledgement number and date", "IRP response"],
+            ["Signed QR code", "IRP response (contains GSTINs, number, date, value, main HSN, IRN)"],
+          ],
+        },
+      },
+      {
+        title: "Other mandates to watch",
+        group: "Countries in detail",
+        desc: "A snapshot of announced e-invoicing timelines. Dates move often, so always confirm with the authority and Microsoft's country pages before planning.",
+        table: {
+          head: ["Country / region", "What and when (as announced)", "Model"],
+          rows: [
+            ["Belgium", "B2B e-invoicing mandatory from 1 January 2026", "Peppol exchange"],
+            ["Poland", "KSeF mandatory for large taxpayers from February 2026, others from April 2026", "Clearance"],
+            ["France", "All companies must receive e-invoices from September 2026; issuing phased 2026–2027", "Exchange via certified platforms + reporting"],
+            ["Germany", "Must be able to receive since 2025; issuing phased 2027–2028", "Exchange (EN 16931 formats)"],
+            ["United Arab Emirates", "Phased introduction starting 2026–2027, larger businesses first", "Peppol 5-corner (DCTCE)"],
+            ["European Union (ViDA)", "E-invoicing and digital reporting for intra-EU B2B from July 2030", "Exchange + digital reporting"],
+          ],
+        },
+        note: "This table is a planning aid, not legal advice. Thresholds, phases and dates change, so check official sources before committing to a plan.",
+      },
+      {
         title: "Country quick reference",
+        group: "Countries in detail",
         desc: "Examples of e-invoicing regimes D365 F&O supports through Electronic invoicing features. Rules and dates change, so always confirm on the tax authority's site.",
         table: {
           head: ["Country", "System / format", "Model"],
@@ -888,6 +1201,129 @@ ARNBbCBOb29yIFRyYWRpbmcgQ28uAg8zMDAwMDAwMDAwMDAwMDMDFDIwMjYtMTEtMzBUMTA6MTU6MDBa
           ],
         },
       },
+      {
+        title: "Corrections and cancellations by country",
+        group: "Run it day to day",
+        desc: "What to do when an e-invoice is wrong. The rules differ, so check before acting.",
+        table: {
+          head: ["Country", "Cancel the original?", "Otherwise"],
+          rows: [
+            ["Saudi Arabia", "No, cleared or reported invoices are final", "Credit note (381) or debit note (383) referencing the original, with a reason"],
+            ["Egypt", "Issuer can cancel (and receiver reject) within a short window (currently 7 days)", "Credit note (C) or debit note (D)"],
+            ["India", "Cancel the IRN on the IRP within 24 hours", "Credit note after 24 hours"],
+            ["Peppol countries", "No cancellation message in the standard", "Credit note (381)"],
+            ["Mexico (CFDI)", "Cancellation through the SAT, sometimes needing the receiver's acceptance", "Credit note (egreso) CFDI"],
+          ],
+        },
+      },
+      {
+        title: "Daily operations: what AR does each day",
+        group: "Run it day to day",
+        desc: "A simple routine that keeps e-invoicing healthy.",
+        explain: [
+          "Morning: open the submission log and filter on failed or rejected documents from the last 3 days.",
+          "Group the errors by cause (master data, tax setup, content, connectivity) and fix each group at its source.",
+          "Resubmit fixed documents. For invoices already accepted but wrong, create credit or debit notes.",
+          "Check the counts: invoices posted yesterday = submitted = accepted (plus known exceptions).",
+          "Check deadlines: for reporting countries (e.g. KSA B2C within 24 hours) nothing should be older than the limit.",
+          "Weekly: check certificate and secret expiry dates, and look at recurring errors with the master data owners.",
+        ],
+      },
+      {
+        title: "Archiving and audit",
+        group: "Run it day to day",
+        desc: "What to keep, and for how long. Ask your tax adviser for the exact legal periods in each country.",
+        table: {
+          head: ["Keep", "Why", "Where (D365 setup)"],
+          rows: [
+            ["The signed XML/JSON sent", "It's the legal invoice", "Submission log attachments, or archive storage via ER destinations"],
+            ["The authority's response (status, UUID/IRN, stamped file)", "Proof of clearance or reporting", "Submission log"],
+            ["The PDF/visual copy", "For customers and users; not the legal original", "Print archive / attachments"],
+            ["Received vendor e-invoices (XML)", "Legal original for input VAT", "Attached to the vendor invoice"],
+            ["Change history of e-invoicing setup", "Audit trail", "Feature versions in Globalization Studio, database log on parameters"],
+          ],
+        },
+        note: "Retention is typically 6–10 years depending on the country. Make sure the storage survives environment refreshes and upgrades.",
+      },
+      {
+        title: "Project plan: implementing e-invoicing",
+        group: "Project and go-live",
+        desc: "Typical phases for one country. Allow more time for clearance countries.",
+        table: {
+          head: ["Phase", "Key activities", "Typical duration"],
+          rows: [
+            ["1. Assess", "Read the mandate, scope legal entities and document types, gap-check master data, decide Microsoft service vs provider", "2–4 weeks"],
+            ["2. Set up", "Features, ER configurations, Key Vault, service environment, parameters, number sequences", "2–4 weeks"],
+            ["3. Onboard and test", "Authority sandbox onboarding, test all document types (invoice, credit/debit notes, B2B/B2C), negative tests", "3–6 weeks"],
+            ["4. Clean data", "Fix VAT numbers, addresses, item and unit codes; add validations for new records", "In parallel with 2–3"],
+            ["5. Go-live", "Production onboarding, cut-over, first invoices end to end, daily war-room", "1–2 weeks"],
+            ["6. Run", "Daily monitoring, certificate renewals, updates when rules change", "Ongoing"],
+          ],
+        },
+      },
+      {
+        title: "Go-live checklist",
+        group: "Project and go-live",
+        desc: "Tick all of these before the first real invoice.",
+        explain: [
+          "Production onboarding is completed with the authority, and production certificates are in the production Key Vault.",
+          "The feature is deployed to the production service environment, and D365 production points to it (endpoint and environment).",
+          "Every document type has been tested end to end in the sandbox: invoice, credit note, debit note, B2B and B2C, foreign currency.",
+          "Master data checks are clean for active customers and items.",
+          "The submit batch job is scheduled, and the people who watch the submission log know their routine.",
+          "A fallback for authority downtime is agreed and written down.",
+          "Invoice layouts show what the law requires (QR code, UUID/IRN, the authority's stamp).",
+          "Archiving is configured and tested.",
+        ],
+      },
+      {
+        title: "Who does what (roles)",
+        group: "Project and go-live",
+        desc: "E-invoicing touches several teams. Agree responsibilities early.",
+        table: {
+          head: ["Task", "Finance / tax", "Accounts receivable", "IT / D365 team", "Master data owners"],
+          rows: [
+            ["Interpret the law and deadlines", "Owns", "Informed", "Consulted", "Informed"],
+            ["Set up features, Key Vault, parameters", "Consulted", "Informed", "Owns", "-"],
+            ["Customer VAT numbers and addresses", "Consulted", "Consulted", "-", "Owns"],
+            ["Item codes and units", "Consulted", "-", "Consulted", "Owns"],
+            ["Daily monitoring and resubmission", "Informed", "Owns", "Supports", "Fixes data"],
+            ["Certificate renewal", "Informed", "-", "Owns", "-"],
+          ],
+        },
+      },
+      {
+        title: "Common rejection reasons and fixes",
+        group: "Fix problems",
+        desc: "Grouped by cause. The exact error codes differ per country (e.g. EN 16931 BR-… rules or country-specific rules).",
+        table: {
+          head: ["Error type", "Typical message idea", "Fix"],
+          rows: [
+            ["Buyer data", "Buyer VAT or registration number missing or invalid", "Correct the customer's tax registration, then resubmit"],
+            ["Address", "Street, building number, postal code or country missing", "Complete the customer or legal entity address"],
+            ["Item codes", "Item code not registered (EGS/GS1) or HSN missing", "Register or map the code on the item"],
+            ["Units", "Unit code not a valid UN/ECE code", "Map D365 units to UN/ECE codes (e.g. ea → C62/EA)"],
+            ["Tax", "Tax category or rate inconsistent with amounts", "Check sales tax codes and groups; check rounding"],
+            ["Totals", "Sum of lines doesn't equal the total", "Check line and invoice-level discounts and charges, and rounding rules"],
+            ["Duplicates", "Document number already used", "Check number sequences (unique per year or unit); don't resubmit as new"],
+            ["Signature / certificate", "Invalid or expired certificate, signature invalid", "Renew the certificate in Key Vault and check the feature setup"],
+            ["Connectivity", "Timeout, 401/403 from the authority", "Check credentials, endpoints and authority status; resubmit later"],
+          ],
+        },
+      },
+      {
+        title: "Frequently asked questions",
+        group: "Fix problems",
+        desc: "Short answers to questions users ask most.",
+        explain: [
+          "Can I still email PDFs? Yes, as a copy for convenience, but in clearance countries the legal invoice is the accepted electronic one, and the PDF must match it (with the QR code).",
+          "What if the tax portal is down? Follow your agreed fallback: keep posting, queue submissions, and resubmit when it's back, within the legal deadline.",
+          "Can I edit a rejected invoice? You can't edit a posted invoice. Fix the master data and resubmit the same invoice, or credit it and post a new one.",
+          "Do I need Microsoft's service? Not always. Some companies use a certified provider. Microsoft's service is preferred when it supports your country, because Microsoft updates it.",
+          "Does e-invoicing affect vendor invoices? Yes. In many countries you must receive e-invoices too, and use the received XML as the legal document.",
+          "Is AX 2012 supported? Not by Microsoft's service. AX 2012 needs middleware or an ISV (see the In AX 2012 tab and AX 2012 Invoice Integrations).",
+        ],
+      },
     ],
 
     ax2012: {
@@ -895,6 +1331,7 @@ ARNBbCBOb29yIFRyYWRpbmcgQ28uAg8zMDAwMDAwMDAwMDAwMDMDFDIwMjYtMTEtMzBUMTA6MTU6MDBa
         "Dynamics AX 2012 R3 has no Electronic invoicing service and no Globalization Studio. Mainstream support ended in October 2021 and extended support in January 2023, so Microsoft doesn't ship new e-invoicing formats for it.",
         "E-invoicing in AX 2012 is therefore built from three parts: (1) AIF exports each posted invoice as XML using the standard SalesSalesInvoiceService document service, (2) an XSLT transform reshapes that XML into the required format, and (3) middleware or an ISV connector signs the file, sends it to the tax authority or PEPPOL access point, and returns the result. For countries such as Mexico (CFD/CFDI), Denmark (OIOUBL) and Norway (EHF), some AX 2012 localizations include e-invoice features. Look for them in the country localization documentation.",
         "For new mandates such as ZATCA Phase 2 or Egypt ETA, AX 2012 users typically use an ISV add-on or middleware, or upgrade to D365 F&O, where these countries are supported out of the box.",
+        "For a complete, step-by-step design of AX 2012 invoice integrations in both directions (outbound invoices with an outbox and retries, inbound vendor invoices, and status write-back from e-invoicing middleware), see the AX 2012 Invoice Integrations (Inbound & Outbound) module.",
       ],
       tasks: [
         {
@@ -974,6 +1411,7 @@ ARNBbCBOb29yIFRyYWRpbmcgQ28uAg8zMDAwMDAwMDAwMDAwMDMDFDIwMjYtMTEtMzBUMTA6MTU6MDBa
       examples: [
         {
           title: "AX 2012: AIF sales invoice XML (simplified)",
+          group: "Build it in AX 2012",
           desc: "Roughly what SalesSalesInvoiceService.read produces before the transform. The XSLT below reads these elements.",
           lang: "xml",
           code: `<SalesInvoice xmlns="http://schemas.microsoft.com/dynamics/2008/01/documents/SalesInvoice">
@@ -997,6 +1435,7 @@ ARNBbCBOb29yIFRyYWRpbmcgQ28uAg8zMDAwMDAwMDAwMDAwMDMDFDIwMjYtMTEtMzBUMTA6MTU6MDBa
         },
         {
           title: "AX 2012: XSLT transform to UBL (starter)",
+          group: "Build it in AX 2012",
           desc: "A starting point for the transform loaded in Manage transforms. Real formats need many more elements (parties, tax subtotals, units), but every element follows the same pattern.",
           lang: "xml",
           code: `<xsl:stylesheet version="1.0"
@@ -1041,6 +1480,7 @@ ARNBbCBOb29yIFRyYWRpbmcgQ28uAg8zMDAwMDAwMDAwMDAwMDMDFDIwMjYtMTEtMzBUMTA6MTU6MDBa
         },
         {
           title: "AX 2012: X++ helper for the ZATCA QR string",
+          group: "Build it in AX 2012",
           desc: "Builds the Base64 TLV string (tags 1–5) from the worked example, for printing on the SSRS invoice. Illustrative: put it in a class such as ZatcaQrHelper and test it in your environment.",
           lang: "x++",
           code: `public static str buildZatcaQr(str _sellerName, str _vatNumber,
