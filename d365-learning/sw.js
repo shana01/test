@@ -4,7 +4,7 @@
  * network in the background so the next launch gets the latest content.
  * Bump CACHE when the list of files changes.
  */
-const CACHE = "d365-academy-v8";
+const CACHE = "d365-academy-v9";
 const ASSETS = [
   "./",
   "./index.html",
